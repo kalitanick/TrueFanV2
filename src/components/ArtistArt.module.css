@@ -1,0 +1,27 @@
+.image {
+  display: block;
+  width: 100%;
+  height: auto; /* keeps the original aspect ratio: never cropped */
+  border-radius: var(--art-radius);
+  background: var(--raised);
+}
+
+.fallback {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--art-radius);
+  background: var(--raised);
+  overflow: hidden;
+}
+
+.fallback svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.initials {
+  font-family: var(--font-head);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}

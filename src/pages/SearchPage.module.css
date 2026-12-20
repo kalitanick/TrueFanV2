@@ -1,0 +1,58 @@
+/* Before any results: everything centered, with faint rings behind. */
+.hero {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 64px var(--pad-x);
+  overflow: hidden;
+}
+
+/* With results: search bar at the top, card below. */
+.results {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 40px;
+  padding: 40px var(--pad-x) 56px;
+}
+
+.rings {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  opacity: 0.5;
+  pointer-events: none;
+}
+.rings circle {
+  fill: none;
+  stroke: var(--input);
+  stroke-width: 2;
+}
+
+.headline {
+  position: relative;
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-head);
+  font-weight: 800;
+  font-size: clamp(36px, 5vw, 60px);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+}
+
+.status {
+  position: relative;
+  margin: -16px 0 0;
+  min-height: 1.5em;
+  font-size: 14px;
+  color: var(--text-2);
+}
+.status:empty {
+  display: none; /* takes no space when there's nothing to say */
+}

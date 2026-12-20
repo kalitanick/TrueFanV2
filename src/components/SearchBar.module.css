@@ -1,0 +1,78 @@
+.form {
+  position: relative;
+  width: 100%;
+  max-width: 680px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 6px 6px 24px;
+  background: var(--input);
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  transition: border-color 0.15s;
+}
+.field:focus-within {
+  border-color: var(--accent);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 0;
+  background: transparent;
+  border: 0;
+  color: var(--text);
+  font: 500 19px var(--font-body);
+}
+.input::placeholder {
+  color: var(--placeholder);
+}
+.input:focus,
+.input:focus-visible {
+  outline: none; /* the field border shows focus instead */
+}
+
+.searchButton {
+  height: 52px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  font-size: 16px;
+  cursor: pointer;
+}
+.searchButton:hover {
+  filter: brightness(1.08);
+}
+
+.clearButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.clearButton:hover {
+  color: var(--text);
+  background: var(--raised);
+}
+
+.hint {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-2);
+}

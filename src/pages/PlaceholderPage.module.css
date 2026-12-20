@@ -1,0 +1,15 @@
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 48px var(--pad-x);
+  color: var(--text-2);
+}
+
+.main h1 {
+  font-family: var(--font-head);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}

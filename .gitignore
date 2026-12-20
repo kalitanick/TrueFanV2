@@ -1,0 +1,23 @@
+# Claude session instructions (local only)
+CLAUDE.md
+
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+
+# Env files (Spotify Client ID, redirect URI)
+.env
+.env.*
+!.env.example
+
+# Logs
+npm-debug.log*
+*.log
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
