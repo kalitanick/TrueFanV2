@@ -24,7 +24,7 @@ export interface NearMiss {
 // Bracketed tags or " - " suffixes with these words are packaging, not a different recording.
 const PACKAGING = /\b(feat\.?|ft\.?|featuring|with|remaster(ed)?|mono|stereo|single|album|version|edit|bonus|deluxe|explicit|clean)\b/
 // ...unless they also say it's a different recording.
-const DIFFERENT_RECORDING = /\b(live|remix|mix|acoustic|demo|instrumental|unplugged|session|cover|rework|reprise|a ?cappella|karaoke|sped up|slowed)\b/
+const DIFFERENT_RECORDING = /\b(commentary|live|remix|mix|acoustic|demo|instrumental|unplugged|session|cover|rework|reprise|a ?cappella|karaoke|sped up|slowed)\b/
 
 const isPackaging = (tag: string) => PACKAGING.test(tag) && !DIFFERENT_RECORDING.test(tag)
 
