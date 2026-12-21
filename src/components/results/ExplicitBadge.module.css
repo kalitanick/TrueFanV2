@@ -1,0 +1,10 @@
+.badge {
+  flex: none;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 3px 5px;
+  border-radius: 3px;
+  background: var(--text-2);
+  color: var(--bg);
+}

@@ -1,11 +1,15 @@
 // Fetches an artist's whole catalog, dedupes it and sorts it least popular first.
-// Filters: unplayable, commentary, <=30s, dedupe, demo/karaoke/instrumental variants, spoken tracks.
-// For now (2026-12-20) the result is only logged to the browser console, to study real data.
+// Filters: unplayable, commentary, <=30s, the user's live/remix toggles, dedupe,
+// demo/karaoke/instrumental variants, spoken tracks. Every step is logged to the browser console.
+//
+// The raw catalog is cached; filters run on top of it, so changing a toggle costs no API calls.
 //
 // Calls: /artists/{id}/albums (10 per page) -> /albums (20 ids) [-> /albums/{id}/tracks for
 // albums over 50 tracks] -> /tracks (50 ids, for popularity + ISRC).
 import type { Artist } from '../spotify/api'
 import { SpotifyClient } from '../spotify/client'
+import { MOCK, mockCatalog } from '../spotify/mock'
+import { DEFAULT_FILTERS, FILTERS, applyUserFilters, type FilterMatch, type FilterSettings } from './userFilters'
 import { dropVariants, type VariantDrop } from './variants'
 import { FALLBACK_CUTOFF, FLOOR, MIN_SAMPLE, MIN_SCORE, judgeSpeech, speechStats, type SpeechStats } from './speech'
 import { dedupeTracks, normalizeName, type DedupeResult } from './dedupe'
@@ -24,7 +28,9 @@ export const DEFAULT_OPTIONS: FetchOptions = {
 export interface ArtistTracksResult {
   artist: Artist
   albums: DiscographyAlbum[]
-  tracks: FullTrack[] // every playable track by the artist, before dedupe
+  filters: FilterSettings
+  tracks: FullTrack[] // every playable track by the artist, before the user's filters and dedupe
+  userFiltered: FilterMatch[] // live / remix matches (dropped, or logged only if that filter is off)
   dedupe: DedupeResult
   songs: Song[] // deduped, variants removed, least popular first
   variants: VariantDrop[] // demo / karaoke / instrumental versions dropped
@@ -39,7 +45,17 @@ export interface ArtistTracksResult {
 
 // In-memory only: Spotify Terms allow temporary caching, not stored copies. Cleared on reload.
 const CACHE_TTL_MS = 60 * 60 * 1000
-const cache = new Map<string, { at: number; result: ArtistTracksResult }>()
+const cache = new Map<string, { at: number; catalog: Catalog }>()
+
+/** Everything fetched from Spotify for one artist, before any filtering. */
+export interface Catalog {
+  albums: DiscographyAlbum[]
+  fetched: FullTrack[] // from /tracks
+  notByArtist: { album: string; track: string; artists: string }[]
+  speechiness: Record<string, number | null>
+  speechAvailable: boolean
+  diag: { client: SpotifyClient | null; phases: Record<string, number>; ms: number } | null
+}
 
 // Spoken commentary versions of songs (e.g. "Song - Commentary Version"). Decided 2026-12-20.
 const COMMENTARY_TITLE = /\bcommentary\b/i
@@ -49,6 +65,15 @@ const MIN_DURATION_MS = 30_000
 
 const MARKET = 'from_token' // the user's own country; enables is_playable and relinking
 
+/** Least popular first. Ties: older release first, then name (decided 2026-12-20). */
+export function bySongOrder(a: Song, b: Song): number {
+  return (
+    a.popularity - b.popularity ||
+    a.kept.album.release_date.localeCompare(b.kept.album.release_date) ||
+    a.kept.name.localeCompare(b.kept.name)
+  )
+}
+
 function chunk<T>(items: T[], size: number): T[][] {
   const out: T[][] = []
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size))
@@ -57,15 +82,25 @@ function chunk<T>(items: T[], size: number): T[][] {
 
 export async function fetchArtistTracks(
   artist: Artist,
+  filters: FilterSettings = DEFAULT_FILTERS,
   options: FetchOptions = DEFAULT_OPTIONS,
 ): Promise<ArtistTracksResult> {
   const cacheKey = `${artist.id}|${options.includeGroups.join(',')}`
   const hit = cache.get(cacheKey)
+  let catalog: Catalog
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) {
-    console.info(`[TrueFan] cache hit for ${artist.name} (fetched ${Math.round((Date.now() - hit.at) / 1000)}s ago)`)
-    logResult(hit.result, null, 0)
-    return hit.result
+    console.info(`[TrueFan] cache hit for ${artist.name} (fetched ${Math.round((Date.now() - hit.at) / 1000)}s ago, no API calls)`)
+    catalog = { ...hit.catalog, diag: null }
+  } else {
+    catalog = MOCK ? await mockCatalog(artist) : await fetchCatalog(artist, options)
+    cache.set(cacheKey, { at: Date.now(), catalog })
   }
+  const { result, skipped } = buildResult(artist, catalog, filters)
+  logResult(result, catalog, skipped, options)
+  return result
+}
+
+async function fetchCatalog(artist: Artist, options: FetchOptions): Promise<Catalog> {
 
   const started = performance.now()
   const client = new SpotifyClient(options.concurrency)
@@ -141,11 +176,7 @@ export async function fetchArtistTracks(
     return pages.flatMap((p) => p.tracks).filter((t): t is FullTrack => t !== null)
   })
 
-  const unplayable = fetched.filter((t) => t.is_playable === false)
-  const playable = fetched.filter((t) => t.is_playable !== false)
-  const commentary = playable.filter((t) => COMMENTARY_TITLE.test(t.name))
-  const short = playable.filter((t) => !COMMENTARY_TITLE.test(t.name) && t.duration_ms <= MIN_DURATION_MS)
-  const tracks = playable.filter((t) => !COMMENTARY_TITLE.test(t.name) && t.duration_ms > MIN_DURATION_MS)
+  const { tracks } = baseFilters(fetched)
 
   // 3b. Speechiness from /audio-features (100 per call), to study spoken-word tracks.
   // Deprecated + restricted endpoint: if it fails, log and carry on without it.
@@ -169,11 +200,37 @@ export async function fetchArtistTracks(
     }
   })
 
-  // 4. Dedupe and sort, least popular first.
-  const dedupe = dedupeTracks(tracks)
-  // 5. Drop demo / karaoke / instrumental versions of songs we already have.
+  return {
+    albums,
+    fetched,
+    notByArtist,
+    speechiness,
+    speechAvailable,
+    diag: { client, phases, ms: Math.round(performance.now() - started) },
+  }
+}
+
+/** Always-on filters: unplayable, commentary titles, 30s or less. */
+function baseFilters(fetched: FullTrack[]) {
+  const unplayable = fetched.filter((t) => t.is_playable === false)
+  const playable = fetched.filter((t) => t.is_playable !== false)
+  const commentary = playable.filter((t) => COMMENTARY_TITLE.test(t.name))
+  const short = playable.filter((t) => !COMMENTARY_TITLE.test(t.name) && t.duration_ms <= MIN_DURATION_MS)
+  const tracks = playable.filter((t) => !COMMENTARY_TITLE.test(t.name) && t.duration_ms > MIN_DURATION_MS)
+  return { unplayable, commentary, short, tracks }
+}
+
+/** Runs every filter over a fetched catalog. No API calls. */
+function buildResult(artist: Artist, catalog: Catalog, filters: FilterSettings) {
+  const { speechiness, speechAvailable } = catalog
+  const { unplayable, commentary, short, tracks } = baseFilters(catalog.fetched)
+  // 4. The user's toggles (live / remix), before dedupe.
+  const { kept: wanted, matches: userFiltered } = applyUserFilters(tracks, filters)
+  // 5. Dedupe and sort, least popular first.
+  const dedupe = dedupeTracks(wanted)
+  // 6. Drop demo / karaoke / instrumental versions of songs we already have.
   const { kept: nonVariants, dropped: variants } = dropVariants(dedupe.songs)
-  // 6. Drop songs far more spoken than this artist's norm. Baseline uses every version of the
+  // 7. Drop songs far more spoken than this artist's norm. Baseline uses every version of the
   // remaining songs (variants excluded: instrumentals would drag a rapper's baseline down).
   const stats = speechStats(
     nonVariants.flatMap((x) => x.versions).map((t) => speechiness[t.id]).filter((v): v is number => v != null),
@@ -181,28 +238,32 @@ export async function fetchArtistTracks(
   const spoken = new Set(nonVariants.filter((x) => judgeSpeech(speechiness[x.kept.id], stats).flag))
   const songs = nonVariants
     .filter((x) => !spoken.has(x))
-    .sort((a, b) => a.popularity - b.popularity || a.kept.name.localeCompare(b.kept.name))
+    .sort(bySongOrder)
 
   const speech = { available: speechAvailable, stats, dropped: [...spoken] }
-  const result: ArtistTracksResult = { artist, albums, tracks, dedupe, songs, variants, speechiness, speech }
-  cache.set(cacheKey, { at: Date.now(), result })
-
-  logResult(result, { client, phases, notByArtist, unplayable, commentary, short, options }, Math.round(performance.now() - started))
-  return result
+  const result: ArtistTracksResult = {
+    artist,
+    albums: catalog.albums,
+    filters,
+    tracks,
+    userFiltered,
+    dedupe,
+    songs,
+    variants,
+    speechiness,
+    speech,
+  }
+  return { result, skipped: { unplayable, commentary, short } }
 }
 
 // ---------------------------------------------------------------------------
 // Logging. Output stays in the user's own browser console.
 // ---------------------------------------------------------------------------
 
-interface FetchDiagnostics {
-  client: SpotifyClient
-  phases: Record<string, number>
-  notByArtist: { album: string; track: string; artists: string }[]
+interface Skipped {
   unplayable: FullTrack[]
   commentary: FullTrack[]
   short: FullTrack[]
-  options: FetchOptions
 }
 
 type SpeechMap = Record<string, number | null>
@@ -236,7 +297,8 @@ function formatDuration(ms: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-function logResult(r: ArtistTracksResult, diag: FetchDiagnostics | null, totalMs: number) {
+function logResult(r: ArtistTracksResult, catalog: Catalog, skipped: Skipped, options: FetchOptions) {
+  const diag = catalog.diag
   const { dedupe } = r
   const sp = r.speechiness
   const stats = r.speech.stats
@@ -245,10 +307,13 @@ function logResult(r: ArtistTracksResult, diag: FetchDiagnostics | null, totalMs
   const title = `[TrueFan] ${r.artist.name}: ${r.albums.length} releases, ${r.tracks.length} tracks, ${r.songs.length} songs after dedupe`
   console.group(title)
 
-  if (diag) {
+  const filterText = FILTERS.map((f) => `${f.key} ${r.filters[f.key] ? 'ON' : 'off'}`).join(', ')
+  console.info(`Your filters: ${filterText}`)
+
+  if (diag?.client) {
     const calls = Object.values(diag.client.stats.calls).reduce((a, b) => a + b, 0)
-    console.groupCollapsed(`Calls: ${calls} in ${totalMs}ms, ${diag.client.stats.retries.length} retries`)
-    console.info('options', diag.options)
+    console.groupCollapsed(`Calls: ${calls} in ${diag.ms}ms, ${diag.client.stats.retries.length} retries`)
+    console.info('options', options)
     console.table(diag.client.stats.calls)
     console.info('time per phase (ms)', diag.phases)
     if (diag.client.stats.retries.length) console.table(diag.client.stats.retries)
@@ -269,30 +334,53 @@ function logResult(r: ArtistTracksResult, diag: FetchDiagnostics | null, totalMs
   )
   console.groupEnd()
 
-  console.groupCollapsed(`Tracks fetched (${r.tracks.length}, before dedupe)`)
+  console.groupCollapsed(`Tracks fetched (${r.tracks.length}, after the always-on filters, before your filters and dedupe)`)
   console.table(r.tracks.map(trackRowOf))
   console.groupEnd()
 
-  if (diag?.notByArtist.length) {
-    console.groupCollapsed(`Skipped: ${diag.notByArtist.length} tracks on these releases not credited to ${r.artist.name}`)
-    console.table(diag.notByArtist)
+  if (catalog.notByArtist.length) {
+    console.groupCollapsed(`Skipped: ${catalog.notByArtist.length} tracks on these releases not credited to ${r.artist.name}`)
+    console.table(catalog.notByArtist)
     console.groupEnd()
   }
-  if (diag?.unplayable.length) {
-    console.groupCollapsed(`Skipped: ${diag.unplayable.length} tracks not playable in your market`)
-    console.table(diag.unplayable.map(trackRowOf))
-    console.groupEnd()
-  }
-
-  if (diag?.commentary.length) {
-    console.groupCollapsed(`Skipped: ${diag.commentary.length} tracks with "commentary" in the title`)
-    console.table(diag.commentary.map(trackRowOf))
+  if (skipped.unplayable.length) {
+    console.groupCollapsed(`Skipped: ${skipped.unplayable.length} tracks not playable in your market`)
+    console.table(skipped.unplayable.map(trackRowOf))
     console.groupEnd()
   }
 
-  if (diag?.short.length) {
-    console.groupCollapsed(`Skipped: ${diag.short.length} tracks of ${MIN_DURATION_MS / 1000}s or less`)
-    console.table(diag.short.map(trackRowOf))
+  if (skipped.commentary.length) {
+    console.groupCollapsed(`Skipped: ${skipped.commentary.length} tracks with "commentary" in the title`)
+    console.table(skipped.commentary.map(trackRowOf))
+    console.groupEnd()
+  }
+
+  if (skipped.short.length) {
+    console.groupCollapsed(`Skipped: ${skipped.short.length} tracks of ${MIN_DURATION_MS / 1000}s or less`)
+    console.table(skipped.short.map(trackRowOf))
+    console.groupEnd()
+  }
+
+  // The user's filters: every match, including filters that are off (marked "kept (filter off)").
+  for (const f of FILTERS) {
+    const hits = r.userFiltered.filter((m) => m.filter === f.key)
+    const on = r.filters[f.key]
+    console.groupCollapsed(
+      on
+        ? `Your filter "${f.label}": dropped ${hits.length} tracks`
+        : `Your filter "${f.label}" is OFF: ${hits.length} tracks would match (kept)`,
+    )
+    if (hits.length) {
+      console.table(
+        hits.map((m) => ({
+          status: m.dropped ? 'DROPPED' : 'kept (filter off)',
+          matchedOn: m.reason,
+          ...trackRowOf(m.track),
+        })),
+      )
+    } else {
+      console.info('No matches.')
+    }
     console.groupEnd()
   }
 
@@ -358,7 +446,7 @@ function logResult(r: ArtistTracksResult, diag: FetchDiagnostics | null, totalMs
   }
 
   const zero = r.songs.filter((s) => s.popularity === 0).length
-  console.info(`Popularity: ${zero} of ${r.songs.length} songs score 0 (ties at 0 are sorted by name)`)
+  console.info(`Popularity: ${zero} of ${r.songs.length} songs score 0 (ties: older release first, then name)`)
 
   console.groupCollapsed(`All songs after dedupe (${r.songs.length}), least popular first`)
   console.table(r.songs.map(songRowOf))

@@ -1,5 +1,7 @@
 import type { Artist } from '../spotify/api'
+import type { FilterKey, FilterSettings } from '../tracks/userFilters'
 import ArtistArt from './ArtistArt'
+import FiltersPanel from './FiltersPanel'
 import OpenSpotifyLink from './OpenSpotifyLink'
 import SpotifyLogo from './SpotifyLogo'
 import styles from './ArtistCard.module.css'
@@ -10,12 +12,14 @@ interface Props {
   hasOthers: boolean
   othersOpen: boolean
   onToggleOthers: () => void
+  filters: FilterSettings
+  onToggleFilter: (key: FilterKey) => void
   /** While true, Confirm shows progress and can't be pressed again. */
   busy?: boolean
 }
 
 /** The "Top match" card. Name and genres are shown exactly as Spotify returns them. */
-export default function ArtistCard({ artist, onConfirm, hasOthers, othersOpen, onToggleOthers, busy = false }: Props) {
+export default function ArtistCard({ artist, onConfirm, hasOthers, othersOpen, onToggleOthers, filters, onToggleFilter, busy = false }: Props) {
   return (
     <section className={styles.card} aria-labelledby="artist-name">
       <div className={styles.top}>
@@ -37,6 +41,8 @@ export default function ArtistCard({ artist, onConfirm, hasOthers, othersOpen, o
           </ul>
         )}
       </div>
+
+      <FiltersPanel settings={filters} onToggle={onToggleFilter} />
 
       <button type="button" className={styles.confirm} onClick={() => onConfirm(artist)} disabled={busy}>
         {busy ? 'Fetching tracks\u2026' : 'Confirm artist'}

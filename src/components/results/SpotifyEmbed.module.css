@@ -1,0 +1,11 @@
+/* Reserves the player's height so the panel doesn't jump while it loads. */
+.host {
+  min-height: 152px;
+}
+
+.frame {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 12px;
+}

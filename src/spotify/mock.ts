@@ -1,6 +1,8 @@
 // Dev-only fake Spotify data. Enable with `npm run dev:mock`.
 // Fictional artists only: never put real Spotify API responses here (Terms IV.4.1).
 import type { Artist, SpotifyImage, SpotifyUser } from './api'
+import type { Catalog } from '../tracks/fetchArtistTracks'
+import type { FullTrack } from '../tracks/types'
 
 export const MOCK = import.meta.env.DEV && import.meta.env.VITE_MOCK_SPOTIFY === 'true'
 
@@ -42,4 +44,53 @@ export async function mockSearch(query: string): Promise<Artist[]> {
   await new Promise((r) => setTimeout(r, 300))
   if (query.toLowerCase().includes('nothing')) return []
   return ARTISTS
+}
+
+export async function mockGetArtist(id: string): Promise<Artist> {
+  await new Promise((r) => setTimeout(r, 200))
+  const found = ARTISTS.find((a) => a.id === id)
+  if (!found) throw new Error(`No mock artist ${id}`)
+  return found
+}
+
+// Fictional catalog for the results page (includes live / remix tracks to test the filters). `?mockTracks=N` in the URL limits it (try 0 or 4).
+const MOCK_SONGS: [name: string, album: string, year: string, secs: number, explicit: boolean][] = [
+  ['Lantern Room (Demo)', 'Low Water Sessions', '2019', 192, false],
+  ['Weathervane - Live at the Harbor Hall', 'Low Water Sessions', '2019', 251, false],
+  ['Slack Tide (Night Ferry Remix)', 'Paper Boats EP', '2016', 290, false],
+  ['Breakwater - Radio Edit', 'The Long Drift', '2021', 201, false],
+  ['Driftwood Hymn', 'Live at Pier Nine', '2022', 270, false],
+  ['Interlude for a Pier', 'Harbor Lights', '2017', 108, false],
+  ['Salt in the Gears', 'Harbor Lights', '2017', 245, true],
+  ['Undertow, Pt. II', 'The Long Drift', '2021', 331, false],
+  ['Weathervane', 'Low Water Sessions', '2019', 224, false],
+  ['Cold Front Lullaby', 'The Long Drift', '2021', 179, false],
+  ['Driftwood Hymn', 'Harbor Lights', '2017', 262, false],
+  ['Slack Tide', 'Paper Boats EP', '2015', 187, true],
+  ['Breakwater', 'The Long Drift', '2021', 238, false],
+  ['Fog Signal', 'Paper Boats EP', '2015', 161, false],
+  ['A Very Long Song Title That Keeps Going To Test Wrapping In The List', 'Harbor Lights', '2017', 301, false],
+]
+
+/** Fake raw catalog: it goes through the real filters, dedupe and logging. */
+export async function mockCatalog(artist: Artist): Promise<Catalog> {
+  await new Promise((r) => setTimeout(r, 1200))
+  const limit = new URLSearchParams(location.search).get('mockTracks')
+  const rows = limit === null ? MOCK_SONGS : MOCK_SONGS.slice(0, Number(limit))
+  const albumHue: Record<string, number> = {}
+  const fetched: FullTrack[] = rows.map(([name, album, year, secs, explicit], i) => {
+    albumHue[album] ??= 40 + Object.keys(albumHue).length * 70
+    return {
+      id: `mocktrack${i}`,
+      name,
+      artists: [{ id: artist.id, name: artist.name }],
+      duration_ms: secs * 1000,
+      popularity: i,
+      explicit,
+      external_ids: { isrc: `MOCK${i}` },
+      external_urls: { spotify: `https://open.spotify.com/track/mocktrack${i}` },
+      album: { id: `mockalbum-${album}`, name: album, album_type: 'album', release_date: year, images: fakeImages(albumHue[album]) },
+    }
+  })
+  return { albums: [], fetched, notByArtist: [], speechiness: {}, speechAvailable: true, diag: null }
 }

@@ -1,0 +1,115 @@
+.wrap {
+  flex: 999 1 520px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.caption {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* The design's OPEN SPOTIFY here is 12px. */
+.item > a {
+  flex: none;
+  font-size: 12px;
+}
+
+.row {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 20px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.row:hover,
+.selected {
+  background: var(--input);
+}
+
+.rank {
+  width: 56px;
+  flex: none;
+  font-family: var(--font-head);
+  font-weight: 800;
+  font-size: 40px;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--placeholder);
+}
+.selected .rank {
+  color: var(--accent);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.titleLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere; /* full name always shown, wraps if long */
+}
+
+.meta {
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+@media (max-width: 600px) {
+  .row {
+    gap: 12px;
+    padding: 12px;
+  }
+  .rank {
+    width: 36px;
+    font-size: 30px;
+  }
+  .title {
+    font-size: 18px;
+  }
+}

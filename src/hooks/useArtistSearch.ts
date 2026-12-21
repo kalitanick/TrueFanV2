@@ -2,12 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { AuthError, searchArtists, type Artist } from '../spotify/api'
 
-const DEBOUNCE_MS = 350
-
 export type SearchStatus = 'idle' | 'loading' | 'done' | 'error'
 
 /**
- * Artist search that runs after a pause in typing, or right away via `searchNow`.
+ * Artist search. Runs only when the user submits (Enter or the search button) via `searchNow`;
+ * typing never searches on its own (decided 2026-12-20).
  * `results[0]` is the top match; `promote(i)` swaps result i into that spot.
  */
 export function useArtistSearch() {
@@ -55,13 +54,6 @@ export function useArtistSearch() {
       setStatus('idle')
     }
   }, [])
-
-  // Debounced search on typing.
-  useEffect(() => {
-    if (!query.trim()) return
-    const timer = window.setTimeout(() => run(query), DEBOUNCE_MS)
-    return () => window.clearTimeout(timer)
-  }, [query, run])
 
   useEffect(() => () => inFlight.current?.abort(), [])
 

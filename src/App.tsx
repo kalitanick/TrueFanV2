@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import { useAuth } from './auth/AuthContext'
 import LoginPage from './pages/LoginPage'
 import PlaceholderPage from './pages/PlaceholderPage'
+import ResultsPage from './pages/ResultsPage'
 import SearchPage from './pages/SearchPage'
 
 /** Shows `page` only when the auth status matches; otherwise redirects. */
@@ -19,6 +20,7 @@ export default function App() {
       {/* "/" is also the Spotify redirect URI; AuthProvider handles ?code= there. */}
       <Route path="/" element={<Gate need="loggedOut" page={<LoginPage />} />} />
       <Route path="/search" element={<Gate need="loggedIn" page={<SearchPage />} />} />
+      <Route path="/artist/:id" element={<Gate need="loggedIn" page={<ResultsPage />} />} />
       <Route path="/privacy" element={<PlaceholderPage title="Privacy Policy" />} />
       <Route path="/terms" element={<PlaceholderPage title="Terms of Use" />} />
       <Route path="*" element={<Navigate to="/" replace />} />

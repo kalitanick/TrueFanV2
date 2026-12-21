@@ -1,0 +1,74 @@
+.panel {
+  flex: 1 1 340px;
+  max-width: 400px;
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+/* Untouched artwork: no crop or overlay. */
+.art {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--art-radius);
+  background: var(--raised);
+}
+
+.artMissing {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--art-radius);
+  background: var(--raised);
+}
+
+.names {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.title {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.sub {
+  font-size: 15px;
+  color: var(--text-2);
+}
+
+.panel > a {
+  align-self: flex-start;
+}
+
+/* Stacked layout (suggestion, not designed): panel goes full width, not sticky. */
+@media (max-width: 900px) {
+  .panel {
+    position: static;
+    max-width: none;
+  }
+}

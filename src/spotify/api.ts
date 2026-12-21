@@ -1,6 +1,6 @@
 import { apiBase } from '../config'
 import { getAccessToken, logout } from './auth'
-import { MOCK, mockSearch, mockUser } from './mock'
+import { MOCK, mockGetArtist, mockSearch, mockUser } from './mock'
 
 export interface SpotifyImage {
   url: string
@@ -71,6 +71,12 @@ export async function searchArtists(query: string, signal?: AbortSignal): Promis
   const params = new URLSearchParams({ q: query, type: 'artist', limit: '6' })
   const data = await spotifyGet<{ artists: { items: Artist[] } }>(`/search?${params}`, signal)
   return data.artists.items
+}
+
+/** One artist by ID: used when the results page is opened directly (no router state). */
+export function getArtist(id: string, signal?: AbortSignal): Promise<Artist> {
+  if (MOCK) return mockGetArtist(id)
+  return spotifyGet(`/artists/${encodeURIComponent(id)}`, signal)
 }
 
 /** Largest image, for the main card (~640px). */

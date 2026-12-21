@@ -1,0 +1,55 @@
+import type { Song } from '../../tracks/types'
+import OpenSpotifyLink from '../OpenSpotifyLink'
+import SpotifyLogo from '../SpotifyLogo'
+import ExplicitBadge from './ExplicitBadge'
+import { formatDuration, releaseYear } from './format'
+import styles from './TrackList.module.css'
+
+interface Props {
+  songs: Song[]
+  selected: number // index into songs
+  onSelect: (index: number) => void
+}
+
+/** The numbered list. Ranks are 1-N only: no popularity numbers (Policy III.13). */
+export default function TrackList({ songs, selected, onSelect }: Props) {
+  return (
+    <div className={styles.wrap}>
+      <div className={styles.head}>
+        <h2 className={styles.caption}>Least to most popular · tap a track to play it</h2>
+        <SpotifyLogo />
+      </div>
+      <ol className={styles.list}>
+        {songs.map((song, i) => {
+          const t = song.kept
+          const isSel = i === selected
+          return (
+            <li key={t.id} className={styles.item}>
+              <button
+                type="button"
+                className={`${styles.row} ${isSel ? styles.selected : ''}`}
+                onClick={() => onSelect(i)}
+                aria-current={isSel ? 'true' : undefined}
+                aria-label={t.name}
+              >
+                <span className={styles.rank} aria-hidden="true">
+                  {i + 1}
+                </span>
+                <span className={styles.text}>
+                  <span className={styles.titleLine}>
+                    <span className={styles.title}>{t.name}</span>
+                    {t.explicit && <ExplicitBadge />}
+                  </span>
+                  <span className={styles.meta}>
+                    {t.album.name} · {releaseYear(t.album.release_date)} · {formatDuration(t.duration_ms)}
+                  </span>
+                </span>
+              </button>
+              <OpenSpotifyLink href={t.external_urls.spotify} label={`Open ${t.name} on Spotify`} />
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}

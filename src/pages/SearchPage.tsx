@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { useAuth } from '../auth/AuthContext'
 import ArtistCard from '../components/ArtistCard'
 import Layout from '../components/Layout'
 import OtherMatches from '../components/OtherMatches'
 import SearchBar from '../components/SearchBar'
 import { useArtistSearch } from '../hooks/useArtistSearch'
-import { AuthError, type Artist } from '../spotify/api'
-import { fetchArtistTracks } from '../tracks/fetchArtistTracks'
+import { useFilterSettings } from '../hooks/useFilterSettings'
+import { useNavigate } from 'react-router'
+import type { Artist } from '../spotify/api'
 import styles from './SearchPage.module.css'
 
 
@@ -15,24 +15,12 @@ export default function SearchPage() {
   // "Other matches" stays open only for the search it was opened on.
   const [othersOpenFor, setOthersOpenFor] = useState<string | null>(null)
   const othersOpen = othersOpenFor === searchedQuery
-  const { disconnect } = useAuth()
-  const [fetchingId, setFetchingId] = useState<string | null>(null)
+  const navigate = useNavigate()
+  const { settings: filters, toggle: toggleFilter } = useFilterSettings()
 
-  /**
-   * Fetches the artist's catalog and logs it to the console (2026-12-20: data study).
-   * TODO(next phase): hand the result to the deep-cuts / reveal flow. Not designed yet.
-   */
-  const onConfirm = async (artist: Artist) => {
-    setFetchingId(artist.id)
-    try {
-      await fetchArtistTracks(artist)
-    } catch (e) {
-      if (e instanceof AuthError) return disconnect()
-      console.error('[TrueFan] fetching tracks failed', e)
-    } finally {
-      setFetchingId(null)
-    }
-  }
+  /** Opens the results page. The artist rides along in router state to skip a refetch;
+   * the results page reads the filter settings from the same saved preference. */
+  const onConfirm = (artist: Artist) => navigate(`/artist/${encodeURIComponent(artist.id)}`, { state: { artist } })
 
   const hero = results === null
   const top = results?.[0]
@@ -65,10 +53,11 @@ export default function SearchPage() {
           <ArtistCard
             artist={top}
             onConfirm={onConfirm}
-            busy={fetchingId === top.id}
             hasOthers={others.length > 0}
             othersOpen={othersOpen}
             onToggleOthers={() => setOthersOpenFor(othersOpen ? null : searchedQuery)}
+            filters={filters}
+            onToggleFilter={toggleFilter}
           />
         )}
         {top && othersOpen && <OtherMatches query={searchedQuery} artists={others} onPick={(i) => promote(i + 1)} />}

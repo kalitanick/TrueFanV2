@@ -16,8 +16,10 @@ function initials(name: string): string {
  * Artist photo, shown untouched (no crop, overlay or filter, per Spotify's guidelines).
  * With no photo, shows TrueFan's own record graphic with the artist's initials.
  */
-export default function ArtistArt({ artist, size }: { artist: Artist; size: 'large' | 'small' }) {
-  const image = size === 'large' ? largestImage(artist.images) : smallImage(artist.images)
+export default function ArtistArt({ artist, size }: { artist: Artist; size: 'large' | 'medium' | 'small' }) {
+  // medium: ~320px image for the 96px results header (sharp on 2x screens)
+  const image =
+    size === 'large' ? largestImage(artist.images) : smallImage(artist.images, size === 'medium' ? 192 : 160)
 
   if (image) {
     return (

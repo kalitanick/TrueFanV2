@@ -1,4 +1,5 @@
 // The fields TrueFan uses from Spotify's album and track objects.
+import type { SpotifyImage } from '../spotify/api'
 
 export interface ArtistRef {
   id: string
@@ -50,7 +51,7 @@ export interface FullTrack {
   external_urls: { spotify: string }
   is_playable?: boolean
   linked_from?: { id: string }
-  album: { id: string; name: string; album_type: string; release_date: string }
+  album: { id: string; name: string; album_type: string; release_date: string; images: SpotifyImage[] }
 }
 
 /** One song after dedupe: all its versions, and the one we keep. */
