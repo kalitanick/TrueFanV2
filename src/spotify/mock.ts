@@ -60,6 +60,8 @@ const MOCK_SONGS: [name: string, album: string, year: string, secs: number, expl
   ['Slack Tide (Night Ferry Remix)', 'Paper Boats EP', '2016', 290, false],
   ['Breakwater - Radio Edit', 'The Long Drift', '2021', 201, false],
   ['Driftwood Hymn', 'Live at Pier Nine', '2022', 270, false],
+  ['Cold Front Lullaby - Acoustic', 'Harbor Lights (Sessions)', '2018', 170, false],
+  ['Fog Signal - Remastered 2020', 'Paper Boats EP (5th Anniversary Edition)', '2020', 166, false],
   ['Interlude for a Pier', 'Harbor Lights', '2017', 108, false],
   ['Salt in the Gears', 'Harbor Lights', '2017', 245, true],
   ['Undertow, Pt. II', 'The Long Drift', '2021', 331, false],

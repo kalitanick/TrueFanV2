@@ -1,6 +1,7 @@
 // Fetches an artist's whole catalog, dedupes it and sorts it least popular first.
-// Filters: unplayable, commentary, <=30s, the user's live/remix toggles, dedupe,
-// demo/karaoke/instrumental variants, spoken tracks. Every step is logged to the browser console.
+// Full walkthrough of every step, with examples: TrueFanV2Docs/track-pipeline.md
+// Steps: unplayable, commentary, <=30s, live/remix toggles, dedupe (+ remaster toggle),
+// demo/karaoke/instrumental variants, spoken tracks, alternate-versions toggle. Every step is logged to the browser console.
 //
 // The raw catalog is cached; filters run on top of it, so changing a toggle costs no API calls.
 //
@@ -12,7 +13,8 @@ import { MOCK, mockCatalog } from '../spotify/mock'
 import { DEFAULT_FILTERS, FILTERS, applyUserFilters, type FilterMatch, type FilterSettings } from './userFilters'
 import { dropVariants, type VariantDrop } from './variants'
 import { FALLBACK_CUTOFF, FLOOR, MIN_SAMPLE, MIN_SCORE, judgeSpeech, speechStats, type SpeechStats } from './speech'
-import { dedupeTracks, normalizeName, type DedupeResult } from './dedupe'
+import { dedupeTracks, normalizeName, remasterReason, type DedupeResult } from './dedupe'
+import { groupVersions, type VersionGroup } from './versions'
 import type { AlbumGroup, DiscographyAlbum, FullAlbum, FullTrack, Paging, SimplifiedTrack, Song } from './types'
 
 export interface FetchOptions {
@@ -31,6 +33,7 @@ export interface ArtistTracksResult {
   filters: FilterSettings
   tracks: FullTrack[] // every playable track by the artist, before the user's filters and dedupe
   userFiltered: FilterMatch[] // live / remix matches (dropped, or logged only if that filter is off)
+  versionGroups: VersionGroup[] // alternate versions grouped into one song (empty if that toggle is off)
   dedupe: DedupeResult
   songs: Song[] // deduped, variants removed, least popular first
   variants: VariantDrop[] // demo / karaoke / instrumental versions dropped
@@ -227,7 +230,7 @@ function buildResult(artist: Artist, catalog: Catalog, filters: FilterSettings) 
   // 4. The user's toggles (live / remix), before dedupe.
   const { kept: wanted, matches: userFiltered } = applyUserFilters(tracks, filters)
   // 5. Dedupe and sort, least popular first.
-  const dedupe = dedupeTracks(wanted)
+  const dedupe = dedupeTracks(wanted, filters.remaster)
   // 6. Drop demo / karaoke / instrumental versions of songs we already have.
   const { kept: nonVariants, dropped: variants } = dropVariants(dedupe.songs)
   // 7. Drop songs far more spoken than this artist's norm. Baseline uses every version of the
@@ -236,9 +239,12 @@ function buildResult(artist: Artist, catalog: Catalog, filters: FilterSettings) 
     nonVariants.flatMap((x) => x.versions).map((t) => speechiness[t.id]).filter((v): v is number => v != null),
   )
   const spoken = new Set(nonVariants.filter((x) => judgeSpeech(speechiness[x.kept.id], stats).flag))
-  const songs = nonVariants
-    .filter((x) => !spoken.has(x))
-    .sort(bySongOrder)
+  const unspoken = nonVariants.filter((x) => !spoken.has(x))
+  // 8. Group alternate versions (acoustic, sessions, ...) into one song, if that toggle is on.
+  const { songs: grouped, groups: versionGroups } = filters.versions
+    ? groupVersions(unspoken)
+    : { songs: unspoken, groups: [] as VersionGroup[] }
+  const songs = [...grouped].sort(bySongOrder)
 
   const speech = { available: speechAvailable, stats, dropped: [...spoken] }
   const result: ArtistTracksResult = {
@@ -247,6 +253,7 @@ function buildResult(artist: Artist, catalog: Catalog, filters: FilterSettings) 
     filters,
     tracks,
     userFiltered,
+    versionGroups,
     dedupe,
     songs,
     variants,
@@ -362,7 +369,7 @@ function logResult(r: ArtistTracksResult, catalog: Catalog, skipped: Skipped, op
   }
 
   // The user's filters: every match, including filters that are off (marked "kept (filter off)").
-  for (const f of FILTERS) {
+  for (const f of FILTERS.filter((x) => x.kind === 'drop')) {
     const hits = r.userFiltered.filter((m) => m.filter === f.key)
     const on = r.filters[f.key]
     console.groupCollapsed(
@@ -384,9 +391,59 @@ function logResult(r: ArtistTracksResult, catalog: Catalog, skipped: Skipped, op
     console.groupEnd()
   }
 
+  // Remasters: which tracks were detected, and what happened to each.
+  {
+    const songOf = new Map(dedupe.songs.flatMap((x) => x.versions.map((t) => [t.id, x] as const)))
+    const rows = r.tracks
+      .filter((t) => !r.userFiltered.some((m) => m.dropped && m.track === t))
+      .map((t) => ({ t, reason: remasterReason(t) }))
+      .filter((x): x is { t: FullTrack; reason: string } => x.reason !== null)
+      .map(({ t, reason }) => {
+        const song = songOf.get(t.id)
+        const withOriginal = song?.versions.some((v) => remasterReason(v) === null) ?? false
+        const status = !r.filters.remaster
+          ? 'kept separate (filter off)'
+          : withOriginal
+            ? 'merged with original'
+            : 'only version: kept'
+        return { status, matchedOn: reason, songShownAs: song?.kept.name ?? '', ...trackRowOf(t) }
+      })
+    const merged = rows.filter((x) => x.status === 'merged with original').length
+    console.groupCollapsed(
+      r.filters.remaster
+        ? `Your filter "Filter out remasters": ${rows.length} remaster tracks, ${merged} merged with an original`
+        : `Your filter "Filter out remasters" is OFF: ${rows.length} remaster tracks ranked separately`,
+    )
+    if (rows.length) console.table(rows)
+    else console.info('No remasters found.')
+    console.groupEnd()
+  }
+
+  // Alternate versions: each group, with the member shown in the list.
+  console.groupCollapsed(
+    r.filters.versions
+      ? `Your filter "Filter out alternate versions": ${r.versionGroups.length} songs grouped from ${r.versionGroups.reduce((n, g) => n + g.members.length, 0)} recordings`
+      : `Your filter "Filter out alternate versions" is OFF: no grouping`,
+  )
+  for (const g of r.versionGroups) {
+    console.groupCollapsed(
+      `"${g.base}": ${g.members.length} versions, ranked by the most popular (${g.song.popularity}), showing "${g.song.kept.name}"`,
+    )
+    console.table(
+      g.members.map((m) => ({
+        status: m.song.kept === g.song.kept ? 'SHOWN' : 'grouped',
+        versionTag: m.tag ?? '(plain original)',
+        songPop: m.song.popularity,
+        ...trackRowOf(m.song.kept),
+      })),
+    )
+    console.groupEnd()
+  }
+  console.groupEnd()
+
   const byReason = (reason: string) => dedupe.merges.filter((m) => m.reason === reason)
   console.groupCollapsed(
-    `Dedupe: ${dedupe.merges.length} merges (${byReason('isrc').length} by ISRC, ${byReason('name+duration').length} by name+duration)`,
+    `Dedupe: ${dedupe.merges.length} merges (${byReason('isrc').length} by ISRC, ${byReason('name+duration').length} by name+duration, ${byReason('remaster').length} remaster)`,
   )
   for (const m of dedupe.merges) {
     console.groupCollapsed(
@@ -468,6 +525,7 @@ const songRow = (s: Song, sp: SpeechMap, stats: SpeechStats | null) => ({
   type: s.kept.album.album_type,
   versions: s.versions.length,
   versionPops: s.versions.map((v) => v.popularity).join('/'),
+  altVersions: s.grouped ? s.grouped.length : '', // songs merged by "Filter out alternate versions"
   normalized: normalizeName(s.kept.name),
   id: s.kept.id,
 })

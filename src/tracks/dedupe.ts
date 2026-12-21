@@ -2,11 +2,14 @@
 // Pass 1: same ISRC = same recording.
 // Pass 2 (fallback, for re-issues with a new ISRC): same normalized name and
 // duration within DURATION_TOLERANCE_MS.
+// Remasters (the "Filter out remasters" toggle, decided 2026-12-20): when merging is on, a remaster
+// joins its original even if the durations differ (if exactly one original matches). When off,
+// remasters are kept as separate recordings. Same-ISRC tracks are identical audio and always merge.
 import type { FullTrack, Song } from './types'
 
 export const DURATION_TOLERANCE_MS = 3000
 
-export type MergeReason = 'isrc' | 'name+duration'
+export type MergeReason = 'isrc' | 'name+duration' | 'remaster'
 
 export interface MergeEvent {
   reason: MergeReason
@@ -22,11 +25,39 @@ export interface NearMiss {
 }
 
 // Bracketed tags or " - " suffixes with these words are packaging, not a different recording.
-const PACKAGING = /\b(feat\.?|ft\.?|featuring|with|remaster(ed)?|mono|stereo|single|album|version|edit|bonus|deluxe|explicit|clean)\b/
+const PACKAGING = /\b(feat\.?|ft\.?|featuring|with|mono|stereo|single|album|version|edit|bonus|deluxe|explicit|clean)\b/
+// Remaster tags ("Remastered 2011", "50th Anniversary Edition"). Stripped from names unless keepRemaster.
+export const REMASTER = /\b(re-?master(ed)?|anniversary)\b/i
 // ...unless they also say it's a different recording.
-const DIFFERENT_RECORDING = /\b(commentary|live|remix|mix|acoustic|demo|instrumental|unplugged|session|cover|rework|reprise|a ?cappella|karaoke|sped up|slowed)\b/
+const DIFFERENT_RECORDING = /\b(commentary|live|remix|mix|acoustic|demo|instrumental|unplugged|session|cover|rework|reprise|a ?cappella|karaoke|sped up|slowed|stripped|piano|orchestral|symphonic|reimagined|alternate|reverb)\b/
 
-const isPackaging = (tag: string) => PACKAGING.test(tag) && !DIFFERENT_RECORDING.test(tag)
+// Shortened cuts of the same song: "Radio Edit", "Single Edit", "Short Edit", "Album Edit", or a bare "Edit".
+// ("Club Edit" / "Skrillex Edit" are not plain edits: they stay remixes.)
+// Alternate versions (grouped by versions.ts), not remixes (Nick, 2026-12-20: Da Funk's radio edit
+// is its most popular version, so dropping it made the song look like a deep cut).
+export const PLAIN_EDIT = /^\s*edit\s*$|\b(radio|single|short|album)\s+edit\b/gi
+
+// Re-recordings such as "(Taylor's Version)" are new recordings and stay separate (Nick, 2026-12-20).
+const RERECORDING = /['\u2019]s version\b/i
+
+const isPackaging = (tag: string) =>
+  (PACKAGING.test(tag) || REMASTER.test(tag)) && !DIFFERENT_RECORDING.test(tag) && !RERECORDING.test(tag)
+
+/** Bracketed parts and a trailing " - ..." part of a name. */
+export function nameTags(name: string): string[] {
+  const out = [...name.matchAll(/[([]([^)\]]*)[)\]]/g)].map((m) => m[1].trim())
+  const dash = name.match(/\s+-\s+(.*)$/)
+  if (dash) out.push(dash[1].trim())
+  return out
+}
+
+/** Why a track counts as a remaster (title tag, album tag or album name), or null. */
+export function remasterReason(t: FullTrack): string | null {
+  const titleTag = nameTags(t.name).find((x) => REMASTER.test(x))
+  if (titleTag !== undefined) return `title tag "${titleTag}"`
+  if (REMASTER.test(t.album.name)) return `album "${t.album.name}"`
+  return null
+}
 
 /** "Song (feat. X) - Remastered 2011" -> "song". Exported for logging. */
 export function normalizeName(name: string): string {
@@ -58,7 +89,7 @@ export interface DedupeResult {
   missingIsrc: FullTrack[]
 }
 
-export function dedupeTracks(tracks: FullTrack[]): DedupeResult {
+export function dedupeTracks(tracks: FullTrack[], mergeRemasters = true): DedupeResult {
   const merges: MergeEvent[] = []
   const missingIsrc = tracks.filter((t) => !t.external_ids?.isrc)
 
@@ -78,9 +109,11 @@ export function dedupeTracks(tracks: FullTrack[]): DedupeResult {
   }
 
   // Pass 2: within the same normalized name, merge groups with close durations.
+  // With remaster merging off, remasters get their own key so they never join an original.
+  const isRemasterGroup = (g: FullTrack[]) => g.every((t) => remasterReason(t) !== null)
   const byName = new Map<string, FullTrack[][]>()
   for (const g of groups) {
-    const key = normalizeName(pickKept(g).name)
+    const key = normalizeName(pickKept(g).name) + (!mergeRemasters && isRemasterGroup(g) ? ' [remaster]' : '')
     byName.set(key, [...(byName.get(key) ?? []), g])
   }
   groups = []
@@ -97,6 +130,19 @@ export function dedupeTracks(tracks: FullTrack[]): DedupeResult {
         merges.push({ reason: 'name+duration', key: name, kept, dropped: match.filter((v) => v !== kept) })
       } else {
         clusters.push([...g])
+      }
+    }
+    // Remaster pass: a remaster-only cluster joins the one original of the same name,
+    // whatever its duration. With several originals it's ambiguous, so it stays apart.
+    if (mergeRemasters) {
+      const originals = clusters.filter((c) => !isRemasterGroup(c))
+      if (originals.length === 1) {
+        for (const c of clusters.filter(isRemasterGroup)) {
+          originals[0].push(...c)
+          clusters.splice(clusters.indexOf(c), 1)
+          const kept = pickKept(originals[0])
+          merges.push({ reason: 'remaster', key: name, kept, dropped: originals[0].filter((v) => v !== kept) })
+        }
       }
     }
     if (clusters.length > 1) nearMisses.push({ name, versions: clusters.map(pickKept) })

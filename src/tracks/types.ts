@@ -60,4 +60,10 @@ export interface Song {
   versions: FullTrack[] // includes `kept`
   /** Provisional score: max popularity across versions (decision pending). */
   popularity: number
+  /**
+   * Set when "Filter out alternate versions" grouped several recordings (acoustic, sessions, ...)
+   * into this one song: every member song, including the shown one. Kept for a future
+   * "see all versions" view.
+   */
+  grouped?: Song[]
 }
