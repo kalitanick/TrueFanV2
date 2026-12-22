@@ -1,0 +1,204 @@
+/*
+ * Search -> artist card transition (design-transitions.md, version A, steps p-home/p-seek/p-card).
+ * Motion values come from TrueFanV2Docs/design/source/FlowRecord.dc.html.
+ *
+ * Global on purpose: the rules key off data attributes that SearchPage puts on <main>
+ * (data-flight, data-from, data-to) and that the search bar and card put on their parts
+ * (data-fly = copied by the overlay, data-rise = fades/rises in, data-fade-out = fades out).
+ */
+
+:root {
+  --fl-e: cubic-bezier(0.32, 1.18, 0.42, 1); /* moves and resizes; overshoots slightly */
+  --fl-s: cubic-bezier(0.4, 0, 0.15, 1); /* corner radius */
+  /* The design's stagger delays (--d) scaled down: at 1 the card sat empty for ~0.5s while
+     its details waited (Nick, 2026-12-21). Raise toward 1 for slower, lower for faster. */
+  --fl-delay-scale: 1;
+}
+
+/* ---------- the overlay copies ---------- */
+
+.fl-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  z-index: 50;
+  pointer-events: none; /* clicks go to the real page underneath */
+}
+.fl-layer.fl-back {
+  z-index: 0;
+}
+/* Lift the page above the back layer while a flight runs (its skins are transparent then). */
+main[data-flight] {
+  position: relative;
+  z-index: 1;
+}
+.fl-layer > * {
+  position: absolute;
+  box-sizing: border-box;
+}
+.fl-layer.fl-animate > * {
+  transition:
+    left 0.75s var(--fl-e),
+    top 0.75s var(--fl-e),
+    width 0.75s var(--fl-e),
+    height 0.75s var(--fl-e),
+    border-radius 0.6s var(--fl-s),
+    background-color 0.5s,
+    border-color 0.5s,
+    opacity 0.45s;
+}
+
+.fl-blob {
+  border: 2px solid;
+}
+
+.fl-green {
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 16px var(--font-body);
+  overflow: hidden;
+}
+.fl-green span {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.2s; /* the old label fades out fast... */
+}
+.fl-green span.fl-on {
+  opacity: 1;
+  transition-delay: 0.3s; /* ...and the new one fades in after it */
+}
+
+.fl-rec svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.fl-rec circle,
+.fl-rec path {
+  vector-effect: non-scaling-stroke;
+  fill: none;
+  stroke-width: 2px;
+  transition: stroke 0.4s;
+}
+.fl-rec .fl-hole {
+  fill: var(--bg);
+  stroke: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.fl-rec .fl-hi {
+  opacity: 0;
+  stroke-linecap: round;
+  stroke-width: 3px;
+  transition: opacity 0.3s;
+}
+.fl-rec.fl-record .fl-hole,
+.fl-rec.fl-record .fl-hi {
+  opacity: 1;
+}
+@keyframes fl-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.fl-rec.fl-spin svg {
+  animation: fl-spin 0.9s linear infinite; /* one turn every 0.9s while searching */
+}
+
+/* The artist photo: only moves and resizes, never cropped or tinted (Spotify rules). */
+.fl-photo {
+  display: block;
+  object-fit: fill;
+  background: var(--raised);
+}
+
+/* ---------- the real page while a copy stands in for it ---------- */
+
+/* Searching from the big search bar: the bar becomes the record. */
+main[data-flight] [data-fly='rings'] {
+  opacity: 0;
+}
+main[data-flight='seek'][data-from='bar'] [data-fly='field'] {
+  background: transparent;
+  border-color: transparent;
+}
+main[data-flight='seek'][data-from='bar'] [data-fly='field'] > *,
+main[data-flight='seek'] [data-fade-out] {
+  opacity: 0;
+  transition:
+    opacity 0.22s,
+    transform 0.22s;
+}
+main[data-flight='seek'] [data-fade-out='up'] {
+  transform: translateY(-26px);
+}
+main[data-flight='seek'][data-from='bar'] [data-fly='go'],
+main[data-flight='seek'][data-from='card'] [data-fly='photo'],
+main[data-flight='seek'][data-from='card'] [data-fly='confirm'] {
+  visibility: hidden; /* their copies fly away from here, so the originals go at once */
+}
+
+/* Searching again from the card: the card becomes the record; the bar at the top stays. */
+main[data-flight='seek'][data-from='card'] [data-fly='card'] {
+  background: transparent;
+  border-color: transparent;
+}
+main[data-flight='seek'][data-from='card'] [data-fly='card'] > *,
+main[data-flight='seek'][data-from='card'] > [data-fly='others'] {
+  opacity: 0;
+  transition: opacity 0.22s;
+}
+
+/* Landing: hide what the copies are flying into... */
+main[data-flight='settle'][data-to='card'] [data-fly='card'],
+main[data-flight='settle']:not([data-to='card']) [data-fly='field'] {
+  background: transparent;
+  border-color: transparent;
+}
+main[data-flight='settle'] [data-fly='photo'],
+main[data-flight='settle'] [data-fly='confirm'],
+main[data-flight='settle'] [data-fly='go'] {
+  visibility: hidden;
+}
+
+/* ...and bring in everything else with a 14px rise, staggered by --d (design ms, scaled). */
+@keyframes fl-rise {
+  from {
+    transform: translateY(var(--fl-from, 14px));
+  }
+}
+main[data-flight='settle'][data-to='card'] [data-rise~='card'],
+main[data-flight='settle'][data-to='card'][data-from='bar'] [data-rise~='bar'],
+main[data-flight='settle'][data-to='hero'] [data-rise~='hero'],
+main[data-flight='settle']:not([data-to='card']) [data-rise~='field'],
+main[data-flight='settle'] [data-rise~='status'] {
+  animation:
+    fl-rise 0.45s var(--fl-e) calc(var(--d, 0) * var(--fl-delay-scale) * 1ms) backwards,
+    fl-fade 0.3s calc(var(--d, 0) * var(--fl-delay-scale) * 1ms) backwards;
+}
+@keyframes fl-fade {
+  from {
+    opacity: 0;
+  }
+}
+[data-rise~='up'] {
+  --fl-from: -26px;
+}
+
+/* Reduced motion: no overlay is used (see useSearchFlight); this is a safety net. */
+@media (prefers-reduced-motion: reduce) {
+  .fl-layer {
+    display: none;
+  }
+  main[data-flight] * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

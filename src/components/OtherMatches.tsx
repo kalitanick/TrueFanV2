@@ -13,7 +13,7 @@ interface Props {
 /** "Not them?" row: other search results that can be swapped into the main card. */
 export default function OtherMatches({ query, artists, onPick }: Props) {
   return (
-    <section id="other-matches" className={styles.section} aria-labelledby="others-heading">
+    <section id="other-matches" data-fly="others" className={styles.section} aria-labelledby="others-heading">
       <div className={styles.head}>
         <div className={styles.titles}>
           <h2 id="others-heading" className={styles.heading}>

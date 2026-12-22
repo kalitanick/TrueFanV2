@@ -24,6 +24,7 @@ export default function ArtistArt({ artist, size }: { artist: Artist; size: 'lar
   if (image) {
     return (
       <img
+        key={image.url} // fresh element per photo, so the previous artist's never lingers while this one loads
         className={styles.image}
         src={image.url}
         width={image.width ?? undefined}

@@ -44,16 +44,9 @@ export function useArtistSearch() {
     [disconnect],
   )
 
-  // An empty box clears the results.
-  const updateQuery = useCallback((q: string) => {
-    setQuery(q)
-    if (!q.trim()) {
-      inFlight.current?.abort()
-      lastQuery.current = ''
-      setResults(null)
-      setStatus('idle')
-    }
-  }, [])
+  // Typing (or emptying the box) never changes what's shown: the artist stays until the
+  // next search is submitted (Nick, 2026-12-22).
+  const updateQuery = useCallback((q: string) => setQuery(q), [])
 
   useEffect(() => () => inFlight.current?.abort(), [])
 

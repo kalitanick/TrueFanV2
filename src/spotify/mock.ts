@@ -40,9 +40,13 @@ const ARTISTS: Artist[] = [
 
 export const mockUser: SpotifyUser = { id: 'mock-user', display_name: 'Mock User' }
 
+/** Search takes 300ms; `?mockSearchMs=N` changes it (0 = instant, 2500 = slow) to test the transition. */
 export async function mockSearch(query: string): Promise<Artist[]> {
-  await new Promise((r) => setTimeout(r, 300))
+  const ms = Number(new URLSearchParams(location.search).get('mockSearchMs') ?? 300)
+  await new Promise((r) => setTimeout(r, ms))
   if (query.toLowerCase().includes('nothing')) return []
+  if (query.toLowerCase().includes('fail')) throw new Error('mock search failure')
+  if (query.toLowerCase().includes('other')) return [...ARTISTS].reverse() // a different top match
   return ARTISTS
 }
 
