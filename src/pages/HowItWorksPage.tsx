@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
+import CreatorFavorites from '../components/how/CreatorFavorites'
 import HowChart from '../components/how/HowChart'
 import Layout from '../components/Layout'
 import styles from './HowItWorksPage.module.css'
@@ -28,6 +29,8 @@ export default function HowItWorksPage() {
         </section>
 
         <HowChart />
+
+        <CreatorFavorites />
 
         <section className={styles.closing}>
           <h2 className={styles.h2}>Ready to discover hidden gems?</h2>
