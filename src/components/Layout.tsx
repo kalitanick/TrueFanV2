@@ -66,7 +66,6 @@ export default function Layout({ children, showAffiliation = false }: { children
           <SpotifyLogo />
         </div>
         <nav className={styles.footerLinks}>
-          <Link to={HOW_PATH}>How it works</Link>
           <Link to="/privacy">Privacy</Link>
           <Link to="/terms">Terms</Link>
           {showAffiliation && <span>Not affiliated with Spotify</span>}

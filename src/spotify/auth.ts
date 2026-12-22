@@ -56,14 +56,22 @@ function getStoredToken(): StoredToken | null {
   }
 }
 
-async function requestToken(body: Record<string, string>): Promise<StoredToken> {
+// Bumped by logout(). A token request that started before a logout must not save its
+// result afterward, or the user would be logged back in (design session, 2026-12-22).
+let session = 0
+
+/** Exchanges a code or refresh token. Returns null if logout() ran while it was pending. */
+async function requestToken(body: Record<string, string>): Promise<StoredToken | null> {
+  const startedIn = session
   const res = await fetch(tokenEndpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ client_id: clientId, ...body }),
   })
+  if (session !== startedIn) return null
   if (!res.ok) throw new Error(`Spotify token request failed: ${res.status}`)
   const data = await res.json()
+  if (session !== startedIn) return null
   const token: StoredToken = {
     accessToken: data.access_token,
     // Spotify may not return a new refresh token on refresh; keep the old one.
@@ -76,13 +84,15 @@ async function requestToken(body: Record<string, string>): Promise<StoredToken> 
 
 // Guards so a one-time code (or a refresh) is never sent twice at once.
 // React StrictMode runs effects twice in dev, so this matters.
-let pending: Promise<StoredToken> | null = null
+let pending: Promise<StoredToken | null> | null = null
 
-function once(fn: () => Promise<StoredToken>): Promise<StoredToken> {
-  pending ??= fn().finally(() => {
-    pending = null
+function once(fn: () => Promise<StoredToken | null>): Promise<StoredToken | null> {
+  if (pending) return pending
+  const p = fn().finally(() => {
+    if (pending === p) pending = null // logout() may already have dropped it
   })
-  return pending
+  pending = p
+  return p
 }
 
 /**
@@ -107,18 +117,17 @@ export async function getAccessToken(): Promise<string | null> {
   if (code) {
     const verifier = sessionStorage.getItem(VERIFIER_KEY) ?? ''
     sessionStorage.removeItem(VERIFIER_KEY)
-    return (
-      await once(() =>
-        requestToken({
-          grant_type: 'authorization_code',
-          code,
-          redirect_uri: redirectUri,
-          code_verifier: verifier,
-        }),
-      )
-    ).accessToken
+    const token = await once(() =>
+      requestToken({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: redirectUri,
+        code_verifier: verifier,
+      }),
+    )
+    return token?.accessToken ?? null
   }
-  if (pending) return (await pending).accessToken
+  if (pending) return (await pending)?.accessToken ?? null
 
   const stored = getStoredToken()
   if (!stored) return null
@@ -126,8 +135,8 @@ export async function getAccessToken(): Promise<string | null> {
   if (!stored.refreshToken) return null
   try {
     const refreshToken = stored.refreshToken
-    return (await once(() => requestToken({ grant_type: 'refresh_token', refresh_token: refreshToken })))
-      .accessToken
+    const token = await once(() => requestToken({ grant_type: 'refresh_token', refresh_token: refreshToken }))
+    return token?.accessToken ?? null
   } catch (e) {
     console.warn(e)
     logout()
@@ -137,6 +146,8 @@ export async function getAccessToken(): Promise<string | null> {
 
 /** Forget all tokens. TrueFan keeps no server-side data (Terms V.8). */
 export function logout(): void {
+  session++ // any token request still in flight now discards its result
+  pending = null
   if (MOCK) localStorage.setItem('mock_logged_out', '1')
   localStorage.removeItem(TOKEN_KEY)
   sessionStorage.removeItem(VERIFIER_KEY)
