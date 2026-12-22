@@ -1,6 +1,6 @@
 import { apiBase } from '../config'
 import { getAccessToken, logout } from './auth'
-import { MOCK, mockGetArtist, mockSearch, mockUser } from './mock'
+import { MOCK, mockAddPlaylistItems, mockCreatePlaylist, mockGetArtist, mockSearch, mockUser } from './mock'
 
 export interface SpotifyImage {
   url: string
@@ -28,26 +28,29 @@ const MAX_RETRIES = 4
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /**
- * GET a Spotify Web API path. On 429 (rate limited) waits for Retry-After and retries;
- * on 502/503 retries with backoff. `onRetry` lets callers count retries.
+ * Call a Spotify Web API path. On 429 (rate limited) waits for Retry-After and retries.
+ * GETs also retry 502/503 with backoff; writes don't, since the first try may have gone
+ * through (a retried create could make two playlists). `onRetry` lets callers count retries.
  */
-export async function spotifyGet<T>(
+async function spotifyFetch<T>(
+  method: 'GET' | 'POST',
   path: string,
-  signal?: AbortSignal,
-  onRetry?: (status: number, waitMs: number) => void,
+  { body, signal, onRetry }: { body?: unknown; signal?: AbortSignal; onRetry?: (status: number, waitMs: number) => void } = {},
 ): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     const token = await getAccessToken()
     if (!token) throw new AuthError('Not logged in')
     const res = await fetch(`${apiBase}${path}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      method,
+      headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
       signal,
     })
     if (res.status === 401) {
       logout()
       throw new AuthError('Spotify session expired')
     }
-    const retryable = res.status === 429 || res.status === 502 || res.status === 503
+    const retryable = res.status === 429 || (method === 'GET' && (res.status === 502 || res.status === 503))
     if (retryable && attempt < MAX_RETRIES) {
       const retryAfter = Number(res.headers.get('Retry-After'))
       const waitMs = retryAfter > 0 ? retryAfter * 1000 : 500 * 2 ** attempt
@@ -55,9 +58,14 @@ export async function spotifyGet<T>(
       await sleep(waitMs)
       continue
     }
-    if (!res.ok) throw new Error(`Spotify ${path} failed: ${res.status}`)
+    if (!res.ok) throw new Error(`Spotify ${method} ${path} failed: ${res.status}`)
     return res.json() as Promise<T>
   }
+}
+
+/** GET a Spotify Web API path (see spotifyFetch for retries). */
+export function spotifyGet<T>(path: string, signal?: AbortSignal, onRetry?: (status: number, waitMs: number) => void): Promise<T> {
+  return spotifyFetch<T>('GET', path, { signal, onRetry })
 }
 
 export function getMe(signal?: AbortSignal): Promise<SpotifyUser> {
@@ -77,6 +85,32 @@ export async function searchArtists(query: string, signal?: AbortSignal): Promis
 export function getArtist(id: string, signal?: AbortSignal): Promise<Artist> {
   if (MOCK) return mockGetArtist(id)
   return spotifyGet(`/artists/${encodeURIComponent(id)}`, signal)
+}
+
+export interface Playlist {
+  id: string
+  external_urls: { spotify: string }
+}
+
+/**
+ * Create an empty playlist in the user's account: POST /me/playlists (replaces the deprecated
+ * POST /users/{id}/playlists; checked against Spotify's docs 2026-12-21).
+ * `public` defaults to true on Spotify's side, so it's always sent.
+ */
+export function createPlaylist(details: { name: string; description: string; public: boolean }): Promise<Playlist> {
+  if (MOCK) return mockCreatePlaylist(details.name)
+  return spotifyFetch('POST', '/me/playlists', { body: { ...details, collaborative: false } })
+}
+
+/**
+ * Append tracks in order: POST /playlists/{id}/items (replaces the deprecated /tracks).
+ * Spotify takes at most 100 URIs per call.
+ */
+export async function addPlaylistItems(playlistId: string, uris: string[]): Promise<void> {
+  if (MOCK) return mockAddPlaylistItems()
+  for (let i = 0; i < uris.length; i += 100) {
+    await spotifyFetch('POST', `/playlists/${encodeURIComponent(playlistId)}/items`, { body: { uris: uris.slice(i, i + 100) } })
+  }
 }
 
 /** Largest image, for the main card (~640px). */

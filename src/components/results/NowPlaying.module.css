@@ -61,8 +61,33 @@
   color: var(--text-2);
 }
 
-.panel > a {
-  align-self: flex-start;
+/* OPEN SPOTIFY on the left, "Remove song from list" on the right. */
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font-weight: 500;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.remove:hover {
+  color: var(--text);
 }
 
 /* Stacked layout (suggestion, not designed): panel goes full width, not sticky. */

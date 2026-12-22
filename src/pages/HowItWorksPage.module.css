@@ -1,0 +1,81 @@
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 var(--pad-x) 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 72px;
+}
+
+/* First view: fills most of the screen, text vertically centered. */
+.intro {
+  min-height: 600px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 24px;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  color: #b7b2c1;
+}
+
+.h1 {
+  margin: 0;
+  max-width: 1000px;
+  font-family: var(--font-head);
+  font-weight: 800;
+  font-size: clamp(38px, 5.6vw, 70px);
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.apiLink {
+  color: var(--accent);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 8px;
+}
+.apiLink:hover {
+  color: var(--accent);
+}
+
+.closing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.h2 {
+  margin: 0;
+  font-family: var(--font-head);
+  font-weight: 800;
+  font-size: clamp(30px, 3.6vw, 42px);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 56px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 17px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.cta:hover {
+  color: var(--on-accent);
+}

@@ -53,6 +53,15 @@ export async function mockGetArtist(id: string): Promise<Artist> {
   return found
 }
 
+/** Fake save: 1.2s like the design. Add `?mockSaveFail` to the URL to test the error message. */
+export async function mockCreatePlaylist(name: string) {
+  await new Promise((r) => setTimeout(r, 1200))
+  if (new URLSearchParams(location.search).has('mockSaveFail')) throw new Error('mock save failure')
+  console.info(`[TrueFan mock] created playlist "${name}"`)
+  return { id: 'mockplaylist', external_urls: { spotify: 'https://open.spotify.com/' } }
+}
+export async function mockAddPlaylistItems() {}
+
 // Fictional catalog for the results page (includes live / remix tracks to test the filters). `?mockTracks=N` in the URL limits it (try 0 or 4).
 const MOCK_SONGS: [name: string, album: string, year: string, secs: number, explicit: boolean][] = [
   ['Lantern Room (Demo)', 'Low Water Sessions', '2019', 192, false],
@@ -72,6 +81,10 @@ const MOCK_SONGS: [name: string, album: string, year: string, secs: number, expl
   ['Breakwater', 'The Long Drift', '2021', 238, false],
   ['Fog Signal', 'Paper Boats EP', '2015', 161, false],
   ['A Very Long Song Title That Keeps Going To Test Wrapping In The List', 'Harbor Lights', '2017', 301, false],
+  // Past #10 after filtering, so "Remove song from list" has songs to pull in.
+  ['Harbor Clock', 'Low Water Sessions', '2019', 213, false],
+  ['Gull Song', 'Harbor Lights', '2017', 178, false],
+  ['Lighthouse Keeper', 'The Long Drift', '2021', 254, true],
 ]
 
 /** Fake raw catalog: it goes through the real filters, dedupe and logging. */

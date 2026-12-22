@@ -1,0 +1,176 @@
+/* Chart on the left, steps on the right; they stack when there's no room. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 32px 48px;
+}
+
+.panelWrap {
+  flex: 1.35 1 440px;
+  min-width: 0;
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid #3a3645;
+  border-radius: 24px;
+  padding: clamp(18px, 3vw, 28px);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.top {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.num {
+  font-family: var(--font-head);
+  font-weight: 800;
+  font-size: 64px;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.unit {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.chip {
+  align-self: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  color: var(--on-accent);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.replay {
+  margin-left: auto;
+  align-self: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.chart {
+  position: relative;
+  height: 280px;
+  border-bottom: 2px solid var(--border-strong);
+}
+
+/* Green gradient behind the bottom ten (step 4). */
+.band {
+  position: absolute;
+  left: -1%;
+  bottom: 0;
+  width: 33%;
+  height: 100%;
+  background: linear-gradient(to top, rgba(30, 215, 96, 0.3), rgba(30, 215, 96, 0));
+  border-radius: 12px 12px 0 0;
+}
+
+.bar {
+  position: absolute;
+  bottom: 0;
+  border-radius: 3px 3px 0 0;
+}
+
+/* ×3 / ×4 labels (step 3). */
+.tag {
+  position: absolute;
+  transform: translateX(-50%);
+  font-size: 15px;
+  font-weight: 800;
+  color: #d9c6ff;
+  z-index: 4;
+}
+
+/* Beams, rings and sparks. Hidden until their animation runs. */
+.fx {
+  position: absolute;
+  opacity: 0;
+  z-index: 5;
+}
+
+.captions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 16px;
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+.steps {
+  flex: 1 1 340px;
+  min-width: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.step {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  padding: 16px 16px 20px;
+  border: 0;
+  border-radius: 16px;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.stepNum {
+  flex: none;
+  width: 26px;
+  font-family: var(--font-head);
+  font-weight: 800;
+  font-size: 32px;
+  line-height: 1;
+}
+
+.stepText {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stepTitle {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.stepBody {
+  font-size: 15px;
+  line-height: 1.5;
+  color: #b7b2c1;
+}
+
+/* Fills along the bottom of the active step while the sequence plays by itself. */
+.progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  transform-origin: 0 50%;
+}

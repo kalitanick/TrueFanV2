@@ -77,6 +77,43 @@
   cursor: pointer;
 }
 
+/* After saving: "✓ Saved to Spotify  [OPEN SPOTIFY]" in place of the button. */
+.savedPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 8px 0 18px;
+  border: 1px solid #1f4a2e;
+  border-radius: 999px;
+  background: #0f2016;
+}
+
+.savedText {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.savedText svg {
+  color: var(--accent);
+}
+
+.savedOpen {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--on-accent);
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
 /* List + Now playing */
 .columns {
   display: flex;

@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { FILTERS, type FilterKey, type FilterSettings } from '../tracks/userFilters'
+import Switch from './Switch'
 import styles from './FiltersPanel.module.css'
 
 function badgeText(n: number): string {
@@ -43,16 +44,7 @@ export default function FiltersPanel({ settings, onToggle }: { settings: FilterS
                   </span>
                   <span className={styles.description}>{f.description}</span>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={on}
-                  aria-labelledby={labelId}
-                  className={`${styles.switch} ${on ? styles.switchOn : ''}`}
-                  onClick={() => onToggle(f.key)}
-                >
-                  <span className={styles.knob} />
-                </button>
+                <Switch on={on} onToggle={() => onToggle(f.key)} labelledBy={labelId} />
               </div>
             )
           })}

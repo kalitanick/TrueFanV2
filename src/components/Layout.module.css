@@ -27,9 +27,41 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 8px 20px;
   font-size: 14px;
   color: var(--text-2);
+}
+
+/* "How it works": plain white text, no underline (design-how-it-works.md). */
+.howLink,
+.howLinkLarge {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.howLink {
+  font-size: 14px;
+}
+.howLinkLarge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 15px;
+}
+
+/* Logged-out header on the How it works page. */
+.loginPill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
 }
 
 .account strong {

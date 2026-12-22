@@ -5,15 +5,14 @@ import { fetchArtistTracks } from '../tracks/fetchArtistTracks'
 import type { Song } from '../tracks/types'
 import { filterCacheKey, type FilterSettings } from '../tracks/userFilters'
 
-export const TOP_N = 10
-
 type State =
   | { status: 'loading'; artist: Artist | null }
   | { status: 'error'; artist: Artist | null }
-  | { status: 'done'; artist: Artist; songs: Song[] }
+  | { status: 'done'; artist: Artist; songs: Song[] } // every song, least popular first
 
 /**
- * Loads the artist (from router state, else GET /artists/{id}) and their 10 least popular songs.
+ * Loads the artist (from router state, else GET /artists/{id}) and all their songs, least popular first.
+ * The page shows the top 10; the rest back-fill removals (useRemovableList).
  * `retry()` re-runs it. fetchArtistTracks caches in memory, so going back and forth is cheap.
  */
 export function useArtistTracks(artistId: string, initialArtist: Artist | null, filters: FilterSettings) {
@@ -40,7 +39,7 @@ export function useArtistTracks(artistId: string, initialArtist: Artist | null, 
         setState((s) => ({ ...s, artist }))
         const result = await fetchArtistTracks(artist, filters)
         if (cancelled) return
-        setState({ status: 'done', artist, songs: result.songs.slice(0, TOP_N), key })
+        setState({ status: 'done', artist, songs: result.songs, key })
       } catch (e) {
         if (cancelled) return
         if (e instanceof AuthError) return disconnect()
