@@ -147,23 +147,6 @@
 }
 
 /* Loading / error / empty */
-.loading,
-.message {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 24px;
-  text-align: center;
-  color: var(--text-2);
-  font-size: 17px;
-}
-
-.vinyl {
-  width: min(240px, 60vw);
-}
-
 .empty {
   margin: 0;
   color: var(--text-2);

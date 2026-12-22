@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import ArtistArt from '../components/ArtistArt'
 import Layout from '../components/Layout'
@@ -9,7 +9,10 @@ import SaveDialog from '../components/results/SaveDialog'
 import type { SpotifyEmbedHandle } from '../components/results/SpotifyEmbed'
 import TrackList from '../components/results/TrackList'
 import UndoToast from '../components/results/UndoToast'
-import Vinyl from '../components/Vinyl'
+import DigView from '../components/results/DigView'
+import { riseDelay } from '../components/flight/delay'
+import FlightLayer from '../components/flight/FlightLayer'
+import { useDigFlight } from '../hooks/useDigFlight'
 import { useArtistTracks } from '../hooks/useArtistTracks'
 import { useFilterSettings } from '../hooks/useFilterSettings'
 import { useRemovableList } from '../hooks/useRemovableList'
@@ -60,45 +63,49 @@ export default function ResultsPage() {
 
   const artist = data.artist
 
+  // Card -> digging -> results transition. The digging view stays until the songs are in
+  // and it has shown for a moment; then the list takes over.
+  const main = useRef<HTMLElement>(null)
+  const flight = useDigFlight(main, id, data.status === 'done')
+  const showList = data.status === 'done' && flight.view === 'list'
+
+  // When the results are at rest, move focus to the headline (design-transitions.md).
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (flight.settled) heading.current?.focus({ preventScroll: true })
+  }, [flight.settled])
+
   return (
     <Layout>
-      <main className={styles.main}>
-        {data.status === 'loading' && (
-          <div className={styles.loading} role="status">
-            <div className={styles.vinyl}>
-              <Vinyl />
-            </div>
-            <p>Digging through {artist ? `${artist.name}\u2019s` : 'their'} catalog…</p>
-          </div>
+      <main ref={main} className={styles.main} {...flight.mainProps}>
+        {!showList && (
+          <DigView
+            artist={artist}
+            stage={data.status === 'loading' ? (data.stage ?? 'grab') : 'keep'}
+            failed={data.status === 'error'}
+            onRetry={data.retry}
+          />
         )}
 
-        {data.status === 'error' && (
-          <div className={styles.message} role="alert">
-            <p>Something went wrong loading {artist ? `${artist.name}\u2019s` : 'these'} tracks.</p>
-            <div className={styles.actions}>
-              <button type="button" className={styles.primary} onClick={data.retry}>
-                Try again
-              </button>
-              <Link to="/search" className={styles.changeLink}>
-                Change artist
-              </Link>
-            </div>
-          </div>
-        )}
-
-        {data.status === 'done' && (
+        {showList && (
           <>
             <section className={styles.top}>
-              <div className={styles.photo}>
+              <div className={styles.photo} data-fly="photo">
                 <ArtistArt artist={data.artist} size="medium" />
               </div>
               <div className={styles.heading}>
-                <span className={styles.eyebrow}>Least popular on Spotify</span>
-                <h1 className={styles.h1}>{songs.length === 0 ? 'No tracks found' : headline(songs.length)}</h1>
-                <span className={styles.artistName}>{data.artist.name}</span>
+                <span className={styles.eyebrow} data-rise="list" style={riseDelay(420)}>
+                  Least popular on Spotify
+                </span>
+                <h1 className={styles.h1} ref={heading} tabIndex={-1} data-rise="list" style={riseDelay(470)}>
+                  {songs.length === 0 ? 'No tracks found' : headline(songs.length)}
+                </h1>
+                <span className={styles.artistName} data-fly="name">
+                  {data.artist.name}
+                </span>
               </div>
               <div className={styles.actions}>
-                <Link to="/search" className={styles.changeLink}>
+                <Link to="/search" className={styles.changeLink} data-rise="list" style={riseDelay(300)}>
                   Change artist
                 </Link>
                 {songs.length > 0 &&
@@ -115,7 +122,7 @@ export default function ResultsPage() {
                       </a>
                     </span>
                   ) : (
-                    <button type="button" className={styles.primary} onClick={() => setSaveOpen(true)}>
+                    <button type="button" className={styles.primary} onClick={() => setSaveOpen(true)} data-fly="save">
                       Save as playlist
                     </button>
                   ))}
@@ -123,7 +130,7 @@ export default function ResultsPage() {
             </section>
 
             {songs.length === 0 ? (
-              <p className={styles.empty}>We couldn’t find any tracks for {data.artist.name} on Spotify.</p>
+              <p className={styles.empty} data-rise="list" style={riseDelay(320)}>We couldn’t find any tracks for {data.artist.name} on Spotify.</p>
             ) : (
               <>
                 <section className={styles.columns}>
@@ -137,7 +144,7 @@ export default function ResultsPage() {
                   />
                   <NowPlaying song={songs[selected]} rank={selected + 1} artistName={data.artist.name} embedRef={embed} onRemove={askRemove} />
                 </section>
-                <a className={styles.endLink} href={data.artist.external_urls.spotify} target="_blank" rel="noopener noreferrer">
+                <a className={styles.endLink} data-rise="list" style={riseDelay(700)} href={data.artist.external_urls.spotify} target="_blank" rel="noopener noreferrer">
                   <span className={styles.endText}>See all of {data.artist.name} on Spotify</span>
                   <span className={styles.endCta}>OPEN SPOTIFY</span>
                 </a>
@@ -166,6 +173,7 @@ export default function ResultsPage() {
           </>
         )}
       </main>
+      <FlightLayer poses={flight.poses} animate={flight.animate} />
     </Layout>
   )
 }

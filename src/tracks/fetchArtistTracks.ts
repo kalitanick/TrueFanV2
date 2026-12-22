@@ -83,10 +83,14 @@ function chunk<T>(items: T[], size: number): T[][] {
   return out
 }
 
+/** What the loader is doing, for the digging status line (design-transitions.md). */
+export type LoadStage = 'grab' | 'filter' | 'keep'
+
 export async function fetchArtistTracks(
   artist: Artist,
   filters: FilterSettings = DEFAULT_FILTERS,
   options: FetchOptions = DEFAULT_OPTIONS,
+  onStage: (stage: LoadStage) => void = () => {},
 ): Promise<ArtistTracksResult> {
   const cacheKey = `${artist.id}|${options.includeGroups.join(',')}`
   const hit = cache.get(cacheKey)
@@ -95,15 +99,17 @@ export async function fetchArtistTracks(
     console.info(`[TrueFan] cache hit for ${artist.name} (fetched ${Math.round((Date.now() - hit.at) / 1000)}s ago, no API calls)`)
     catalog = { ...hit.catalog, diag: null }
   } else {
-    catalog = MOCK ? await mockCatalog(artist) : await fetchCatalog(artist, options)
+    onStage('grab')
+    catalog = MOCK ? await mockCatalog(artist, onStage) : await fetchCatalog(artist, options, onStage)
     cache.set(cacheKey, { at: Date.now(), catalog })
   }
+  onStage('keep')
   const { result, skipped } = buildResult(artist, catalog, filters)
   logResult(result, catalog, skipped, options)
   return result
 }
 
-async function fetchCatalog(artist: Artist, options: FetchOptions): Promise<Catalog> {
+async function fetchCatalog(artist: Artist, options: FetchOptions, onStage: (stage: LoadStage) => void): Promise<Catalog> {
 
   const started = performance.now()
   const client = new SpotifyClient(options.concurrency)
@@ -169,7 +175,8 @@ async function fetchCatalog(artist: Artist, options: FetchOptions): Promise<Cata
     }
   }
 
-  // 3. Full track objects: popularity + ISRC (50 per call).
+  // 3. Full track objects: popularity + ISRC (50 per call). These drive the filtering and combining.
+  onStage('filter')
   const fetched = await phase('3 track details', async () => {
     const pages = await Promise.all(
       chunk([...trackIds], 50).map((ids) =>

@@ -111,6 +111,26 @@ main[data-flight] {
 .fl-rec.fl-spin svg {
   animation: fl-spin 0.9s linear infinite; /* one turn every 0.9s while searching */
 }
+.fl-rec.fl-spin.fl-slow svg {
+  animation-duration: 1.8s; /* and every 1.8s while digging */
+}
+
+/* The artist's name: moves and changes size (32px on the card and while digging, 18px in the results header). */
+.fl-name {
+  font-family: var(--font-body);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.fl-layer.fl-animate > .fl-name {
+  transition:
+    left 0.75s var(--fl-e),
+    top 0.75s var(--fl-e),
+    width 0.75s var(--fl-e),
+    font-size 0.75s var(--fl-e),
+    opacity 0.45s;
+}
 
 /* The artist photo: only moves and resizes, never cropped or tinted (Spotify rules). */
 .fl-photo {
@@ -192,10 +212,62 @@ main[data-flight='settle'] [data-rise~='status'] {
   --fl-from: -26px;
 }
 
+/* ---------- card -> digging -> results (useDigFlight) ---------- */
+
+/* Arriving from the card: the copies stand in for the record, its label, the sleeve and the name. */
+main[data-flight='enter'] [data-fly='disc'],
+main[data-flight='enter'] [data-fly='name'],
+main[data-flight='enter'][data-photo] [data-fly='sleeve'] {
+  visibility: hidden;
+}
+main[data-flight='enter'] [data-rise~='dig'] {
+  animation:
+    fl-rise 0.55s var(--fl-e) calc(var(--d, 0) * var(--fl-delay-scale) * 1ms) backwards,
+    fl-fade 0.45s calc(var(--d, 0) * var(--fl-delay-scale) * 1ms) backwards;
+}
+/* Opened directly (reload, link, Back): no flight, a quick fade. */
+main[data-enter='fade'] {
+  animation: fl-fade 0.25s;
+}
+
+/* Digging -> results: the record becomes the Now playing panel, its label the Save button,
+   the sleeve the header photo, the name the header name. */
+main[data-flight='leave'] {
+  overflow-x: clip; /* rows start 150px to the right; don't widen the page on phones */
+}
+main[data-flight='leave'] [data-fly='panel'] {
+  background: transparent;
+  border-color: transparent;
+}
+main[data-flight='leave'] [data-fly='save'],
+main[data-flight='leave'] [data-fly='photo'],
+main[data-flight='leave'] [data-fly='name'] {
+  visibility: hidden;
+}
+main[data-flight='leave'] [data-rise~='list'] {
+  animation:
+    fl-rise 0.55s var(--fl-e) calc(var(--d, 0) * var(--fl-delay-scale) * 1ms) backwards,
+    fl-fade 0.45s calc(var(--d, 0) * var(--fl-delay-scale) * 1ms) backwards;
+}
+/* Songs slide in 150px from the right (the record's side), 65ms apart. */
+@keyframes fl-slide {
+  from {
+    transform: translateX(150px);
+  }
+}
+main[data-flight='leave'] [data-rise~='row'] {
+  animation:
+    fl-slide 0.6s var(--fl-e) calc(var(--d, 0) * var(--fl-delay-scale) * 1ms) backwards,
+    fl-fade 0.4s calc(var(--d, 0) * var(--fl-delay-scale) * 1ms) backwards;
+}
+
 /* Reduced motion: no overlay is used (see useSearchFlight); this is a safety net. */
 @media (prefers-reduced-motion: reduce) {
   .fl-layer {
     display: none;
+  }
+  main[data-enter='fade'] {
+    animation-duration: 0.15s;
   }
   main[data-flight] * {
     animation: none !important;

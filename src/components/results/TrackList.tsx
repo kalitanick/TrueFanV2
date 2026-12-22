@@ -1,4 +1,5 @@
 import type { Song } from '../../tracks/types'
+import { riseDelay } from '../flight/delay'
 import OpenSpotifyLink from '../OpenSpotifyLink'
 import SpotifyLogo from '../SpotifyLogo'
 import ExplicitBadge from './ExplicitBadge'
@@ -18,7 +19,7 @@ interface Props {
 export default function TrackList({ songs, selected, onSelect, justAdded, removedCount, onRestore }: Props) {
   return (
     <div className={styles.wrap}>
-      <div className={styles.head}>
+      <div className={styles.head} data-rise="list" style={riseDelay(320)}>
         <div className={styles.headLeft}>
           <h2 className={styles.caption}>Least to most popular · tap a track to play it</h2>
           {removedCount > 0 && (
@@ -37,7 +38,7 @@ export default function TrackList({ songs, selected, onSelect, justAdded, remove
           const t = song.kept
           const isSel = i === selected
           return (
-            <li key={t.id} className={styles.item}>
+            <li key={t.id} className={styles.item} data-rise="row" style={riseDelay(260 + 65 * i)}>
               <button
                 type="button"
                 className={`${styles.row} ${isSel ? styles.selected : ''}`}

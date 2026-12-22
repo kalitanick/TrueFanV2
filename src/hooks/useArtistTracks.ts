@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { AuthError, getArtist, type Artist } from '../spotify/api'
-import { fetchArtistTracks } from '../tracks/fetchArtistTracks'
+import { DEFAULT_OPTIONS, fetchArtistTracks, type LoadStage } from '../tracks/fetchArtistTracks'
 import type { Song } from '../tracks/types'
 import { filterCacheKey, type FilterSettings } from '../tracks/userFilters'
 
 type State =
-  | { status: 'loading'; artist: Artist | null }
+  | { status: 'loading'; artist: Artist | null; stage?: LoadStage }
   | { status: 'error'; artist: Artist | null }
   | { status: 'done'; artist: Artist; songs: Song[] } // every song, least popular first
 
@@ -37,7 +37,9 @@ export function useArtistTracks(artistId: string, initialArtist: Artist | null, 
         const artist = initialArtist?.id === artistId ? initialArtist : await getArtist(artistId, ctrl.signal)
         if (cancelled) return
         setState((s) => ({ ...s, artist }))
-        const result = await fetchArtistTracks(artist, filters)
+        const result = await fetchArtistTracks(artist, filters, DEFAULT_OPTIONS, (stage) => {
+          if (!cancelled) setState((s) => (s.status === 'loading' ? { ...s, stage } : s))
+        })
         if (cancelled) return
         setState({ status: 'done', artist, songs: result.songs, key })
       } catch (e) {

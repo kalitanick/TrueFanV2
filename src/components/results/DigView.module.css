@@ -1,0 +1,185 @@
+/* Digging pose (design-transitions.md, FlowRecord.dc.html .p-dig). At 1280px: sleeve 300px at
+   left 370, record 300px at left 610 behind it, name at top 578, status line at top 626. */
+.dig {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: clamp(24px, 16vh, 141px); /* the design's 250px sleeve top at 1280x900 */
+}
+
+.group {
+  position: relative;
+  width: 540px; /* sleeve 300 + record sticking out 240 */
+  height: 300px;
+}
+
+.sleeve {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 300px;
+  z-index: 2;
+  --art-radius: 8px;
+  animation: dig-appear 0.25s; /* fades in when the artist arrives (direct links) */
+}
+
+.disc {
+  position: absolute;
+  left: 240px;
+  top: 0;
+  width: 300px;
+  height: 300px;
+  z-index: 1;
+  box-sizing: border-box;
+  border: 2px solid #3a3645;
+  border-radius: 50%;
+  background: #1c1926;
+  transition: opacity 0.45s;
+}
+.disc svg {
+  position: absolute;
+  inset: -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+  animation: dig-spin 1.8s linear infinite; /* one turn every 1.8s while digging */
+}
+.disc svg circle,
+.disc svg path {
+  vector-effect: non-scaling-stroke;
+  fill: none;
+  stroke-width: 2px;
+}
+.disc svg :global(.fl-hi) {
+  stroke-width: 3px;
+  stroke-linecap: round;
+}
+.disc svg :global(.fl-hole) {
+  fill: var(--bg);
+}
+.label {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 92px;
+  height: 92px;
+  margin: -46px 0 0 -46px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* Loading failed: the record stops and fades; the sleeve and name stay. */
+.stopped {
+  opacity: 0;
+}
+.stopped svg {
+  animation-play-state: paused;
+}
+
+.name {
+  margin: 28px 0 0;
+  width: 540px;
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 32px;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  margin: 14px 0 0;
+  width: 540px;
+  min-height: 28px;
+  font-size: 18px;
+  color: #b7b2c1;
+}
+
+.logo {
+  width: 540px;
+  margin-top: 20px;
+}
+
+.error {
+  width: 540px;
+  margin-top: 14px;
+  color: var(--text-2);
+}
+.error p {
+  margin: 0;
+  font-size: 18px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+}
+.retry {
+  min-height: 52px;
+  padding: 0 26px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  font-size: 16px;
+  cursor: pointer;
+}
+.change {
+  font-size: 15px;
+  color: var(--text-2);
+}
+
+@keyframes dig-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes dig-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Phones: sleeve 200px, record 200px sticking out 80px, centered, text underneath. */
+@media (max-width: 640px) {
+  .dig {
+    padding-top: 24px;
+  }
+  .group,
+  .name,
+  .status,
+  .logo,
+  .error {
+    width: 280px;
+  }
+  .group {
+    height: 200px;
+  }
+  .sleeve {
+    width: 200px;
+    --art-radius: 4px;
+  }
+  .disc {
+    left: 80px;
+    width: 200px;
+    height: 200px;
+  }
+  .label {
+    width: 61px;
+    height: 61px;
+    margin: -30.5px 0 0 -30.5px;
+  }
+  .name {
+    font-size: 26px;
+  }
+}
+
+/* Reduced motion: a still record. */
+@media (prefers-reduced-motion: reduce) {
+  .disc svg,
+  .sleeve {
+    animation: none;
+  }
+}

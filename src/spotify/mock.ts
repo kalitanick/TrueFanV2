@@ -1,7 +1,7 @@
 // Dev-only fake Spotify data. Enable with `npm run dev:mock`.
 // Fictional artists only: never put real Spotify API responses here (Terms IV.4.1).
 import type { Artist, SpotifyImage, SpotifyUser } from './api'
-import type { Catalog } from '../tracks/fetchArtistTracks'
+import type { Catalog, LoadStage } from '../tracks/fetchArtistTracks'
 import type { FullTrack } from '../tracks/types'
 
 export const MOCK = import.meta.env.DEV && import.meta.env.VITE_MOCK_SPOTIFY === 'true'
@@ -92,8 +92,18 @@ const MOCK_SONGS: [name: string, album: string, year: string, secs: number, expl
 ]
 
 /** Fake raw catalog: it goes through the real filters, dedupe and logging. */
-export async function mockCatalog(artist: Artist): Promise<Catalog> {
-  await new Promise((r) => setTimeout(r, 1200))
+/** A mock setting from the URL (`?name=value`), or from localStorage (`mock:name`) so it survives navigation. */
+function mockSetting(name: string): string | null {
+  return new URLSearchParams(location.search).get(name) ?? localStorage.getItem(`mock:${name}`)
+}
+
+/** Takes 1.2s; `mockDigMs` changes it (0 = instant). The last 40% reports the 'filter' stage. */
+export async function mockCatalog(artist: Artist, onStage: (stage: LoadStage) => void = () => {}): Promise<Catalog> {
+  const ms = Number(mockSetting('mockDigMs') ?? 1200)
+  await new Promise((r) => setTimeout(r, ms * 0.6))
+  onStage('filter')
+  await new Promise((r) => setTimeout(r, ms * 0.4))
+  if (mockSetting('mockDigFail') !== null) throw new Error('mock track loading failure')
   const limit = new URLSearchParams(location.search).get('mockTracks')
   const rows = limit === null ? MOCK_SONGS : MOCK_SONGS.slice(0, Number(limit))
   const albumHue: Record<string, number> = {}

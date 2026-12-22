@@ -39,9 +39,12 @@ export interface Pose extends Box {
 }
 export interface FlightPoses {
   blob: Pose
-  green: Pose & { label: 'search' | 'confirm' | null }
-  rec: Pose & { stroke: string; record: boolean; spin: boolean }
+  green: Pose & { label: 'search' | 'confirm' | 'save' | null }
+  /** `slow`: one turn per 1.8s (digging) instead of 0.9s (searching). */
+  rec: Pose & { stroke: string; record: boolean; spin: boolean; slow?: boolean }
   photo: Pose & { src: string | null }
+  /** The artist's name (card -> digging -> results header). Height is ignored: the text sets it. */
+  name?: Pose & { text: string; size: number; weight: number }
 }
 
 type Phase = 'idle' | 'seek' | 'settle'
@@ -53,9 +56,9 @@ interface Shown {
   searchedQuery: string
 }
 
-const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+export const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
-function measure(root: HTMLElement, fly: string): Box | null {
+export function measure(root: HTMLElement, fly: string): Box | null {
   const el = root.querySelector<HTMLElement>(`[data-fly='${fly}']`)
   if (!el) return null
   const r = el.getBoundingClientRect()
@@ -63,8 +66,8 @@ function measure(root: HTMLElement, fly: string): Box | null {
   return { x: r.left + window.scrollX, y: r.top + window.scrollY, w: r.width, h: r.height }
 }
 
-const center = (b: Box) => ({ cx: b.x + b.w / 2, cy: b.y + b.h / 2 })
-const square = (cx: number, cy: number, size: number): Box => ({ x: cx - size / 2, y: cy - size / 2, w: size, h: size })
+export const center = (b: Box) => ({ cx: b.x + b.w / 2, cy: b.y + b.h / 2 })
+export const square = (cx: number, cy: number, size: number): Box => ({ x: cx - size / 2, y: cy - size / 2, w: size, h: size })
 /** Where the card's middle is on screen (a tall card can run off the bottom). */
 function visibleCenter(b: Box) {
   const top = Math.max(b.y, window.scrollY)
@@ -72,11 +75,11 @@ function visibleCenter(b: Box) {
   return { cx: b.x + b.w / 2, cy: bottom > top ? (top + bottom) / 2 : b.y + b.h / 2 }
 }
 
-const SHAPE = { bg: '#1A1822', bd: '#2A2733' } // search bar (--input, --border)
-const CARD = { bg: '#16141D', bd: '#2A2733' } // card (--surface, --border)
-const RECORD_SKIN = { bg: '#1C1926', bd: '#3A3645' }
+export const SHAPE = { bg: '#1A1822', bd: '#2A2733' } // search bar (--input, --border)
+export const CARD = { bg: '#16141D', bd: '#2A2733' } // card (--surface, --border)
+export const RECORD_SKIN = { bg: '#1C1926', bd: '#3A3645' }
 const RING_FAINT = '#1F1C28'
-const RING_RECORD = '#38344A'
+export const RING_RECORD = '#38344A'
 
 export function useSearchFlight(mainRef: RefObject<HTMLElement | null>, live: Shown & { status: SearchStatus }) {
   const [phase, setPhase] = useState<Phase>('idle')
