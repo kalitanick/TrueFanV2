@@ -35,44 +35,57 @@ export default function HowChart() {
             )}
           </div>
 
-          <div role="img" aria-label={v.alt} className={styles.chart}>
-            <div className={`tf-band ${styles.band}`} style={{ opacity: v.band }} />
-            {/* Keyed by bar id so bars move between steps instead of remounting. */}
-            {v.bars.map((b) => (
-              <div
-                key={b.id}
-                className={`tf-bar ${styles.bar}`}
-                style={{
-                  left: b.left,
-                  width: b.w,
-                  height: b.h,
-                  boxShadow: b.sh,
-                  zIndex: Number(b.z),
-                  backgroundColor: b.bg,
-                  border: `1px solid ${b.bd}`,
-                  opacity: b.op,
-                  transitionDelay: b.dl,
-                  animation: b.an,
-                }}
-              />
-            ))}
-            {v.tags.map((g) => (
-              <span key={g.key} className={`tf-tag ${styles.tag}`} style={{ left: g.left, bottom: g.bottom, animation: g.an }}>
-                {g.t}
+          <div className={styles.plot}>
+            {/* Popularity axis: fixed through every step, decorative (the chart's aria-label covers it). */}
+            <div aria-hidden="true" className={styles.axis}>
+              <svg className={styles.arrow} width="12" height="9" viewBox="0 0 12 9">
+                <path d="M6 0l6 9H0z" fill="#5A5568" />
+              </svg>
+              <span className={styles.axisFoot} />
+              <span className={styles.high}>High</span>
+              <span className={styles.axisTitle}>Popularity</span>
+              <span className={`tf-num ${styles.low}`} style={{ color: v.lowC, fontWeight: v.lowW }}>
+                Low
               </span>
-            ))}
-            {v.fx.map((f) => (
-              <span
-                key={f.key}
-                className={`tf-fx ${styles.fx}`}
-                style={{ left: f.left, bottom: f.bottom, width: f.w, height: f.h, background: f.bg, border: f.bd, borderRadius: f.r, animation: f.an }}
-              />
-            ))}
+            </div>
+            <div role="img" aria-label={v.alt} className={styles.chart}>
+              <div className={`tf-band ${styles.band}`} style={{ opacity: v.band }} />
+              {/* Keyed by bar id so bars move between steps instead of remounting. */}
+              {v.bars.map((b) => (
+                <div
+                  key={b.id}
+                  className={`tf-bar ${styles.bar}`}
+                  style={{
+                    left: b.left,
+                    width: b.w,
+                    height: b.h,
+                    boxShadow: b.sh,
+                    zIndex: Number(b.z),
+                    backgroundColor: b.bg,
+                    border: `1px solid ${b.bd}`,
+                    opacity: b.op,
+                    transitionDelay: b.dl,
+                    animation: b.an,
+                  }}
+                />
+              ))}
+              {v.tags.map((g) => (
+                <span key={g.key} className={`tf-tag ${styles.tag}`} style={{ left: g.left, bottom: g.bottom, animation: g.an }}>
+                  {g.t}
+                </span>
+              ))}
+              {v.fx.map((f) => (
+                <span
+                  key={f.key}
+                  className={`tf-fx ${styles.fx}`}
+                  style={{ left: f.left, bottom: f.bottom, width: f.w, height: f.h, background: f.bg, border: f.bd, borderRadius: f.r, animation: f.an }}
+                />
+              ))}
+            </div>
           </div>
 
           <div className={styles.captions}>
-            <span>{v.caption}</span>
-            <span>Taller bar = more popular</span>
+            <span>Each bar represents one track</span>
           </div>
         </div>
       </div>

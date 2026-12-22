@@ -9,12 +9,13 @@
   gap: 72px;
 }
 
-/* First view: fills most of the screen, text vertically centered. */
+/* Title block. NICK'S DIRECT CHANGE (2026-12-21), don't override: it overrides the design
+   source, which still shows a 600px-tall centered "first view". Trimmed to cut white space
+   above and below; the space below comes from .main's gap. See design-how-it-works.md. */
 .intro {
-  min-height: 600px;
+  padding-top: clamp(40px, 6vw, 72px);
   display: flex;
   flex-direction: column;
-  justify-content: center;
   gap: 24px;
 }
 

@@ -10,5 +10,5 @@
 export const CREATOR_FAVORITES: string[] = [
   '2QkzakBouxPqiWI7ke3Tso',
   '48fKoVT0PZ89xqkJUYlkaB',
-  '5gNsO0HAMcnPtYYQcA5o66',
+  '3tmVHVs61kqj2jZFqFyz7N',
 ]

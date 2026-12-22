@@ -20,7 +20,7 @@ export default function HowItWorksPage() {
         <section className={styles.intro}>
           <p className={styles.eyebrow}>How it works</p>
           <h1 className={styles.h1}>
-            TrueFan searches for an artist’s least popular tracks using{' '}
+            TrueFan uncovers an artist’s least popular tracks using{' '}
             <a href="https://developer.spotify.com/documentation/web-api" className={styles.apiLink} target="_blank" rel="noopener noreferrer">
               Spotify’s Web API
             </a>

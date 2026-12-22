@@ -63,10 +63,70 @@
   cursor: pointer;
 }
 
+/* Popularity axis + bars, side by side. */
+.plot {
+  display: flex;
+}
+
+/* 42px wide; its right border is the vertical axis line, joined to the chart's baseline. */
+.axis {
+  flex: none;
+  position: relative;
+  width: 42px;
+  height: 282px;
+  box-sizing: border-box;
+  border-right: 2px solid #5a5568;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--text-2);
+}
+
+.arrow {
+  position: absolute;
+  right: -7px;
+  top: -8px;
+}
+
+/* Short stub that bridges the 8px gap so the axis meets the baseline. */
+.axisFoot {
+  position: absolute;
+  right: -10px;
+  bottom: 0;
+  width: 10px;
+  height: 2px;
+  background: #5a5568;
+}
+
+.high {
+  position: absolute;
+  top: 2px;
+  right: 10px;
+}
+
+.axisTitle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) translateX(-1px) rotate(-90deg);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.low {
+  position: absolute;
+  bottom: 2px;
+  right: 10px;
+}
+
 .chart {
+  flex: 1;
+  min-width: 0;
+  margin-left: 8px;
   position: relative;
   height: 280px;
-  border-bottom: 2px solid var(--border-strong);
+  border-bottom: 2px solid #5a5568;
 }
 
 /* Green gradient behind the bottom ten (step 4). */
@@ -106,8 +166,7 @@
 .captions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 6px 16px;
+  justify-content: flex-end;
   font-size: 14px;
   color: var(--text-2);
 }

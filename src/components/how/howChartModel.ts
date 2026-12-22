@@ -212,8 +212,11 @@ export function view(st: Step, live: boolean) {
     glow: st === 1 ? '0 0 0 rgba(0, 0, 0, 0)' : '0 0 70px ' + hue + '2E',
     numAn: live ? 'tf-n' + st + ' .6s ease-out ' + [1100, 1000, 1500, 1500][st - 1] + 'ms' : 'none',
     done: live && st === 4,
-    unit: ['tracks', 'tracks', 'songs', 'deepest cuts'][st - 1],
-    caption: ['A made-up catalog', 'Orange bars sit this one out', '\u00d74 = four versions', 'Least popular first'][st - 1],
+    // "deep cuts" on this chart only; the results page keeps "deepest cuts" (Nick, 2026-12-21).
+    unit: ['tracks', 'tracks', 'songs', 'deep cuts'][st - 1],
+    // Popularity axis "Low" label: green and bold in step 4, to match the ten bars.
+    lowC: st === 4 ? hue : '#A9A4B4',
+    lowW: st === 4 ? 700 : 400,
     alt: [
       '56 tracks of mixed popularity',
       '12 tracks are taken out, leaving 44',
